@@ -10,7 +10,7 @@
 - São no máximo 4 contas, e o app nunca configura proxy nem se disfarça de outro navegador.
 - Uma verificação de humano é sempre respondida pela pessoa.
 
-**Nas lives.** O vídeo toca de verdade, sem som e na menor qualidade do canal. O app não finge presença, não usa o login para chamar serviços internos dos sites, não responde a verificações e não resgata recompensas. É uma conta por site. Assistir de forma automática pode contrariar as regras da Twitch e da Kick.
+**Nas lives.** O vídeo toca de verdade, sem som e na menor qualidade do canal. O app não finge presença, não usa o login para chamar serviços internos dos sites e não responde a verificações. Só resgata os bônus do PokeIdle, e só se a pessoa ligar o resgate automático. É uma conta por site. Assistir de forma automática pode contrariar as regras da Twitch e da Kick.
 
 **Com os dados.** Tudo fica no computador. Senhas, tokens e valores de cookie nunca são lidos nem vão para os registros.
 
@@ -45,6 +45,7 @@ Cada conta e cada site de live tem a própria partição do Electron, com login 
 - **A fila.** Quem está sendo farmado fica até sair do ar, falhar 3 vezes ou a pessoa passar a vez. Uma live que começa depois espera na fila, na ordem da lista.
 - **A imagem de cada live** é um quadro do vídeo que o app está tocando, tirado a cada 45 segundos.
 - **O farm** só conta como ligado com uma conta vinculada. Desligado, o app ainda consulta quem está ao vivo, para a contagem das telas.
+- **O resgate automático** (`src/main/lives/redeem.ts`) usa a página do canal, como a pessoa faria, porque nenhum dos sites tem API para quem assiste. Só clica num bônus com o nome exato e o preço esperado. Só conta se o saldo cair, tenta de novo depois de 1 hora se falhar, e se desliga após 3 falhas seguidas. Um canal da fila que já tem pontos é visitado por um instante, sem tirar ninguém da vez.
 - **Um ganho de pontos** é o aumento do saldo entre duas leituras da mesma página. O primeiro saldo e uma queda precisam se repetir, para um "0" passageiro não virar ganho. Se uma raid leva a página a outro canal, nada dali conta.
 - **Um canal que falha 3 vezes** descansa 15 minutos. Falta de internet não conta como falha.
 - **A atualização** é procurada a cada 2 minutos e quando a pessoa olha para a janela. O app só abre um arquivo com o tamanho e o SHA-256 publicados, e só depois de um clique.

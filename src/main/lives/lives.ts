@@ -1,8 +1,10 @@
 import { BrowserWindow, type Session, session, shell, type WebContents, WebContentsView } from "electron"
 import type { Exchange, Farm, Lives as View, Pack, Platform, Rect } from "../../shared/types"
 import { isWeb } from "../links"
+import { pick } from "./bonus"
 import { look } from "./look"
 import type { Partner, Partners } from "./partners"
+import { redeem, type Redeemed } from "./redeem"
 import { channelName, channelNames, choose, readPoints } from "./rules"
 import type { Reading, Site } from "./sites"
 import type { Totals } from "./totals"
@@ -20,9 +22,11 @@ const SIZE = { x: 0, y: 0, width: 1280, height: 720 }
 const PAGE = { sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false, backgroundThrottling: false, focusOnNavigation: false, autoplayPolicy: "no-user-gesture-required" } as const
 
 /** Tempos em milissegundos. Nos testes, são mais curtos. */
-export const TIMES = { tick: 10_000, live: 60_000, stall: 60_000, steady: 60_000, noPoints: 120_000, rest: 900_000, claim: 90_000, settle: 12_000, lower: 300_000, blocked: 45_000, human: 1_800_000, frame: 45_000 }
+export const TIMES = { tick: 10_000, live: 60_000, stall: 60_000, steady: 60_000, noPoints: 120_000, rest: 900_000, claim: 90_000, settle: 12_000, lower: 300_000, blocked: 45_000, human: 1_800_000, frame: 45_000, /** Depois de um resgate que falhou. */ again: 3_600_000, /** Até o saldo novo aparecer. */ settle2: 45_000 }
+/** Falhas seguidas até a troca se desligar: o site pode ter mudado. */
+const GIVE_UP = 3
 
-type Channel = { name: string; /** A pessoa pôs na lista. Os outros vêm do jogo, e saem quando saem de lá. */ own: boolean; title: string; photo: string | null; packs: Pack[] | null; packsAt: number; /** A última vez que o app pediu o nome e a foto. */ profileAt: number; live: boolean | null; topic: string | null; viewers: number | null; restUntil: number; fails: number; error: string | null; points: number | null; readAt: number | null; /** Consultas seguidas sem resposta. */ doubts: number }
+type Channel = { name: string; /** A pessoa pôs na lista. Os outros vêm do jogo, e saem quando saem de lá. */ own: boolean; title: string; photo: string | null; packs: Pack[] | null; packsAt: number; /** Até quando não tentar outro resgate aqui. */ redeemAt: number; /** A última vez que o app pediu o nome e a foto. */ profileAt: number; live: boolean | null; topic: string | null; viewers: number | null; restUntil: number; fails: number; error: string | null; points: number | null; readAt: number | null; /** Consultas seguidas sem resposta. */ doubts: number }
 type Page = {
   platform: Platform
   name: string
@@ -52,7 +56,6 @@ type Page = {
 }
 type Options = {
   sites: Record<Platform, Site>
-  exchangeable: boolean
   /** Os streamers que o app já conhece, para antes de o jogo mostrar a lista. */
   seed: Record<Platform, string[]>
   /** Se as listas seguem os streamers do jogo. */
@@ -65,6 +68,8 @@ type Options = {
   warn(platform: Platform, text: string): void
   /** Um baú coletado, ou um canal da lista que entrou ao vivo ou saiu. `own`: foi a pessoa que pôs o canal na lista. */
   note(kind: "chest" | "live" | "end", platform: Platform, channel: string, own: boolean): void
+  /** Pontos viraram bônus. */
+  redeemed(platform: Platform, channel: string, what: string): void
   log(text: string): void
 }
 
@@ -87,6 +92,10 @@ export class Lives {
   #most: Record<Platform, number> = { twitch: 2, kick: 2 }
   #exchange = { ...EXCHANGE }
   #spent = { day: "", hours: 0 }
+  /** A página que está resgatando. Uma por vez. */
+  #redeeming: Page | null = null
+  #refusals = 0
+  #refused: string | null = null
   #partners: Record<Platform, Partner[]> = { twitch: [], kick: [] }
   /** A lista já veio do jogo alguma vez. */
   #synced: Record<Platform, boolean> = { twitch: false, kick: false }
@@ -179,7 +188,7 @@ export class Lives {
         return { name: one.name, partner: partner ? (partner.on ? "on" : "waiting") : null, title: one.title, photo: one.photo, packs: one.packs, live: one.live, watching: !!page && page.since !== null, topic: one.live ? one.topic : null, viewers: one.live ? one.viewers : null, since: page?.startedAt ?? null, gained: page?.gained ?? 0, frame: page?.frame ?? null, points: one.points, readAt: one.readAt, today: this.on.totals.sum(platform, 1, now, one.name).points, height: page?.height || null, error: one.doubts >= 3 ? "O site não respondeu se o canal está ao vivo." : one.error, resting: one.restUntil > now }
       }),
     })
-    return { paused: this.#paused, exchangeable: this.on.exchangeable, exchange: this.#exchange, hours: this.#hoursToday(now), twitch: farm("twitch"), kick: farm("kick"), shown: this.#shown }
+    return { paused: this.#paused, exchange: this.#exchange, refused: this.#refused, hours: this.#hoursToday(now), twitch: farm("twitch"), kick: farm("kick"), shown: this.#shown }
   }
 
   /** As lives que estão tocando agora. */
@@ -257,6 +266,9 @@ export class Lives {
   }
 
   setExchange(change: unknown) {
+    this.#refusals = 0
+    this.#refused = null
+    for (const platform of PLATFORMS) for (const one of this.#channels[platform]) one.redeemAt = 0
     this.#merge(change)
     this.#save()
     this.on.changed()
@@ -390,7 +402,7 @@ export class Lives {
   }
 
   #session = (platform: Platform): Session => session.fromPartition(`persist:live-${platform}`)
-  #fresh = (name: string): Channel => ({ name, own: true, title: name, photo: null, packs: null, packsAt: 0, profileAt: 0, live: null, topic: null, viewers: null, restUntil: 0, fails: 0, error: null, points: null, readAt: null, doubts: 0 })
+  #fresh = (name: string): Channel => ({ name, own: true, title: name, photo: null, packs: null, packsAt: 0, redeemAt: 0, profileAt: 0, live: null, topic: null, viewers: null, restUntil: 0, fails: 0, error: null, points: null, readAt: null, doubts: 0 })
   #find = (platform: Platform, name: string) => this.#channels[platform].find((one) => one.name === name)
   #partner = (platform: Platform, name: string) => this.#partners[platform].find((one) => one.name === name)
   #isShown = (platform: Platform, name: string) => this.#shown?.platform === platform && this.#shown.name === name
@@ -455,7 +467,8 @@ export class Lives {
         channel.profileAt = Date.now()
         known(await site.profile(channel.name, look))
       }
-      if (site.packs && this.on.exchangeable && Date.now() - channel.packsAt > PACKS) {
+      if (site.usual) channel.packs = this.#partner(platform, channel.name)?.on ? site.usual : []
+      if (site.packs && Date.now() - channel.packsAt > PACKS) {
         channel.packsAt = Date.now()
         channel.packs = await site.packs(channel.name, look)
       }
@@ -490,6 +503,8 @@ export class Lives {
         for (const name of this.#now[platform]) keep.add(`${platform}:${name}`)
       }
     }
+    const visit = this.#visit(now)
+    if (visit) keep.add(visit)
     if (this.#shown) keep.add(`${this.#shown.platform}:${this.#shown.name}`)
     for (const key of [...this.#pages.keys()]) if (!keep.has(key)) this.#close(key)
     for (const key of keep) {
@@ -606,12 +621,87 @@ export class Lives {
       this.on.totals.flush()
       // Um descanso que acabou ou um canal que entrou muda a fila.
       this.#sync()
+      this.#trade()
     } finally {
       this.#busy = false
     }
   }
 
+  /** Um canal da fila que já tem pontos para trocar. A página dele abre só até o resgate, sem tirar ninguém da vez. */
+  #visit(now: number): string | null {
+    // Quem está resgatando fica até terminar, mesmo que outro também já possa.
+    if (this.#redeeming) return `${this.#redeeming.platform}:${this.#redeeming.name}`
+    if (!this.#exchange.on || this.#paused) return null
+    const left = this.#exchange.hours - this.#hoursToday(now)
+    for (const platform of PLATFORMS) {
+      if (!this.#signed[platform] || this.#problem[platform] || !this.#most[platform]) continue
+      const one = this.#channels[platform].find((one) => one.live && one.restUntil <= now && one.redeemAt <= now && !this.#now[platform].includes(one.name) && one.packs && pick(one.packs, this.#exchange.kind, one.points ?? 0, this.#exchange.keep, left))
+      if (one) return `${platform}:${one.name}`
+    }
+    return null
+  }
+
+  /** Resgata num canal que já juntou o bastante. Um por vez, e só em quem está sendo farmado. */
+  #trade(now = Date.now()) {
+    if (!this.#exchange.on || this.#redeeming || this.#paused) return
+    const left = this.#exchange.hours - this.#hoursToday(now)
+    for (const page of this.#pages.values()) {
+      const channel = this.#find(page.platform, page.name)
+      // `points` da página já se repetiu em duas leituras. Com a pessoa olhando o canal, quem clica é ela.
+      if (!channel?.packs || page.points === null || page.since === null || channel.redeemAt > now || this.#isShown(page.platform, page.name)) continue
+      const pack = pick(channel.packs, this.#exchange.kind, page.points, this.#exchange.keep, left)
+      if (pack) return void this.#redeem(page, channel, pack, page.points)
+    }
+  }
+
+  async #redeem(page: Page, channel: Channel, pack: Pack, before: number) {
+    const { times, sites } = this.on
+    const key = `${page.platform}:${page.name}`
+    const site = sites[page.platform]
+    const web = page.view.webContents
+    const here = () => this.#pages.get(key) === page && !this.#stopped
+    this.#redeeming = page
+    channel.redeemAt = Date.now() + times.again
+    try {
+      const answer = (await this.#run(web, redeem(site.rewards, pack), 30_000)) as Redeemed | undefined
+      let after: number | null = null
+      if (answer?.step === "clicked") {
+        // Só vale se o saldo cair. A página recarrega, para a janela de pontos não ficar aberta.
+        if (here() && !web.isDestroyed()) web.reload()
+        for (const end = Date.now() + times.settle2; Date.now() < end && here(); ) {
+          await wait(times.settle2 / 30)
+          after = readPoints(((await this.#run(web, site.read(true))) as Reading | undefined)?.points)
+          if (after !== null && after <= before - pack.cost / 2) break
+        }
+      } else if (here() && !web.isDestroyed()) web.reload()
+      if (after !== null && after <= before - pack.cost / 2) {
+        this.#refusals = 0
+        channel.redeemAt = 0
+        channel.points = after
+        const now = Date.now()
+        this.#spent = { day: this.#today(now), hours: this.#hoursToday(now) + pack.hours }
+        this.on.redeemed(page.platform, channel.title, `${pack.hours} h de ${{ xp: "+15% de XP", capture: "+15% de captura", shiny: "+15% de chance de shiny" }[pack.kind]}`)
+        this.#save()
+        // Começa a contar de novo a partir do saldo que sobrou.
+        Object.assign(page, { points: after, candidate: null })
+      } else if (here()) {
+        this.on.log(`${key}: resgate de "${pack.title}" por ${pack.cost} não confirmado (${answer?.step ?? "sem resposta"}; ${answer?.seen.join(" | ") ?? ""})`)
+        if (++this.#refusals >= GIVE_UP) {
+          this.#exchange.on = false
+          this.#refused = "O resgate falhou 3 vezes seguidas e foi desligado. O site pode ter mudado."
+          this.#save()
+        }
+      }
+    } finally {
+      // O tempo do resgate não é falha do vídeo.
+      Object.assign(page, { movedAt: Date.now(), pointsAt: Date.now(), tickAt: Date.now(), preferredAt: null, loweredAt: null })
+      this.#redeeming = null
+      this.on.changed()
+    }
+  }
+
   async #read(page: Page) {
+    if (this.#redeeming === page) return
     const { times, sites, totals } = this.on
     const site = sites[page.platform]
     const web = page.view.webContents
@@ -621,7 +711,7 @@ export class Lives {
     const now = Date.now()
     const gap = now - page.tickAt
     page.tickAt = now
-    if (!channel || this.#stopped || this.#pages.get(key) !== page) return
+    if (!channel || this.#stopped || this.#pages.get(key) !== page || this.#redeeming === page) return
     const shown = this.#isShown(page.platform, page.name)
     // O computador dormiu ou travou: esse tempo não foi assistido nem é falha do canal.
     const slept = gap > times.tick * 4

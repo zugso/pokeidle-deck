@@ -507,10 +507,9 @@ function start() {
   })
   lives = new Lives(readSafe(file("lives.json")), {
     sites: sites(fake),
-    exchangeable: !!fake,
     seed: fake ? { twitch: [], kick: [] } : OFFICIAL,
     follow: () => settings.syncChannels,
-    times: fake ? { tick: 300, live: 900, stall: 1500, steady: 1200, noPoints: 2500, rest: 4000, claim: 1500, settle: 700, lower: 2000, blocked: 900, human: 60_000, frame: 900 } : TIMES,
+    times: fake ? { tick: 300, live: 900, stall: 1500, steady: 1200, noPoints: 2500, rest: 4000, claim: 1500, settle: 700, lower: 2000, blocked: 900, human: 60_000, frame: 900, again: 3000, settle2: 6000 } : TIMES,
     totals,
     window: live,
     save: (data) => writeSafe(file("lives.json"), data),
@@ -524,6 +523,7 @@ function start() {
       if (own || kind === "chest") past.note({ at: Date.now(), lane: platform, kind, who: channel })
       if (kind === "live") warn(settings.noticeLive, `${platform}:${channel}`, channel, `Entrou ao vivo na ${platform === "kick" ? "Kick" : "Twitch"}.`, () => openPlatform(platform))
     },
+    redeemed: (platform, channel, what) => past.note({ at: Date.now(), lane: platform, kind: "redeem", who: channel, what }),
     log: (text) => log.write(text),
   })
   updates = new Updates({

@@ -13,7 +13,7 @@ export type Settings = { closeToTray: boolean; keepAwake: boolean; startWithWind
 export type State = { accounts: AccountView[]; layout: Layout; slots: (string | null)[]; active: number; settings: Settings; lives: Lives; update: Update }
 
 export type Platform = "twitch" | "kick"
-/** Os bônus que o PokeIdle dá por pontos da Kick. */
+/** Os bônus que o PokeIdle dá por pontos dos canais. */
 export type Bonus = "xp" | "capture" | "shiny"
 /** Um bônus à venda num canal. `on`: dá para resgatar agora. */
 export type Pack = { kind: Bonus; hours: number; cost: number; title: string; on: boolean }
@@ -53,7 +53,7 @@ export type Channel = {
   resting: boolean
 }
 export type Farm = { signed: boolean; /** Quantas lives ao mesmo tempo, de 0 a 4. */ most: number; /** Os streamers do PokeIdle, e quantos estão ao vivo. `synced`: a lista veio do jogo. */ partners: { total: number; live: number; synced: boolean }; /** Quem está sendo farmado agora. Os outros ao vivo esperam na ordem de `channels`. */ now: string[]; channels: Channel[]; today: Gain; week: Gain; problem: string | null }
-export type Lives = { paused: boolean; /** A troca por bônus ainda está em prova: só aparece nos testes. */ exchangeable: boolean; exchange: Exchange; /** Horas de bônus resgatadas hoje. */ hours: number; twitch: Farm; kick: Farm; shown: { platform: Platform; name: string } | null }
+export type Lives = { paused: boolean; exchange: Exchange; /** Por que a troca se desligou sozinha. */ refused: string | null; /** Horas de bônus resgatadas hoje. */ hours: number; twitch: Farm; kick: Farm; shown: { platform: Platform; name: string } | null }
 
 /** O que aparece na camada por cima de tudo: um menu no ponto do clique, ou uma pergunta no meio. */
 export type MenuIcon = "pencil" | "up" | "down" | "sound" | "muted" | "flake" | "reload" | "play" | "stop" | "close"

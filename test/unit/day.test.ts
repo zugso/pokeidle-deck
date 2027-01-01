@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { History } from "../../src/main/history"
-import { type Day, group, headline, lasted, moment, sentence, stack } from "../../src/shared/day"
+import { type Day, group, headline, lasted, moment, sentence } from "../../src/shared/day"
 
 const at = (hour: number, minute = 0, day = 1, second = 0) => new Date(2027, 0, day, hour, minute, second).getTime()
 const MIN = 60_000
@@ -116,10 +116,10 @@ describe("frases", () => {
     const say = (hour: number, minute = 0) => headline(day({ events: [{ ...fall(), at: at(hour, minute), back: at(hour, minute, 1, 5) }] }), [one("a")], null).text
     expect([say(0, 5), say(1, 24), say(2), say(13)].map((text) => text.slice(0, text.indexOf(" e ")))).toEqual(["A caiu à 0h05", "A caiu à 1h24", "A caiu às 2h", "A caiu às 13h"])
   })
-  it("uma queda, várias quedas e baús", () => {
+  it("uma queda e várias quedas. Os baús ficam no resumo do farm", () => {
     const today = (events: Day["events"], chests = 0) => day({ lanes: [lane("account:a", at(7), at(12))], events: [...events, ...Array.from({ length: chests }, (_, i) => ({ kind: "chest" as const, lane: "twitch", who: "lia", at: at(8, i) }))] })
-    expect(headline(today([fall(at(11, 24, 1, 12))], 9), [one("a")], null).text).toBe("A caiu às 11h24 e voltou em 12 segundos. O farm pegou 9 baús.")
-    expect(headline(today([fall(at(11, 25)), fall(at(11, 31), 30)], 1), [one("a")], null).text).toBe("Houve 2 quedas, e as contas voltaram. O farm pegou 1 baú.")
+    expect(headline(today([fall(at(11, 24, 1, 12))], 9), [one("a")], null).text).toBe("A caiu às 11h24 e voltou em 12 segundos.")
+    expect(headline(today([fall(at(11, 25)), fall(at(11, 31), 30)], 1), [one("a")], null).text).toBe("Houve 2 quedas, e as contas voltaram.")
   })
   it("com problema, fechadas, abrindo e sem contas", () => {
     expect(headline(day(), [one("a", "error"), one("b")], null).title).toBe("A está com problema")
@@ -150,11 +150,6 @@ describe("frases", () => {
     const rows = group([call(1), call(2), call(3), call(4, "Outro.")])
     expect(rows.map((row) => row.events.length)).toEqual([1, 3])
     expect(sentence(rows[1], at(12)).text).toBe("A Kick pediu uma verificação de humano. O aviso se repete desde 01:00.")
-  })
-  it("separa em linhas as lives que tocam juntas", () => {
-    const one = (label: string, from: number, to: number) => ({ label, from, to })
-    expect(stack([one("b", 5, 20), one("a", 0, 10), one("c", 10, 15), one("d", 20, 30)]).map((row) => row.map((span) => span.label))).toEqual([["a", "c", "d"], ["b"]])
-    expect(stack([])).toEqual([])
   })
   it("conta cada acontecimento", () => {
     const say = (event: Day["events"][number], now: number | null = at(12)) => Object.values(sentence({ events: [event] }, now)).join(" ")

@@ -118,7 +118,7 @@ export function App() {
         )}
       </header>
       {page === "today" ? (
-        <Today {...shared} />
+        <Today {...shared} farm={() => go("farm")} />
       ) : page === "settings" ? (
         <SettingsPage state={state} run={run} close={back} />
       ) : page === "accounts" ? (

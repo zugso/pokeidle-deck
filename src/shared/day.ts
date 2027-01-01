@@ -3,9 +3,9 @@ import type { AccountView, Gain, Platform } from "./types"
 export type Why = "offline" | "site" | "crash" | "hung"
 /**
  * O que aconteceu, e em qual faixa. `who` é o nome da conta, o canal, ou o texto do aviso.
- * chest: baú. fall: queda. live e end: um canal entrou ao vivo ou saiu. call: o farm parou e espera a pessoa. app: o Deck abriu.
+ * chest: baú. fall: queda. live e end: um canal entrou ao vivo ou saiu. call: o farm parou e espera a pessoa. app: o Deck abriu. redeem: pontos viraram bônus.
  */
-export type Happening = { at: number; lane: string; kind: "chest" | "fall" | "live" | "end" | "call" | "app"; who: string; why?: Why; back?: number; /** A conta foi fechada antes de voltar. */ ended?: number }
+export type Happening = { at: number; lane: string; kind: "chest" | "fall" | "live" | "end" | "call" | "app" | "redeem"; who: string; /** O bônus resgatado. */ what?: string; why?: Why; back?: number; /** A conta foi fechada antes de voltar. */ ended?: number }
 export type Span = { label: string; from: number; to: number }
 export type Lane = { key: string; name: string; spans: Span[] }
 export type Day = {
@@ -59,9 +59,7 @@ function falls(day: Day): string {
 
 /** A frase do alto da tela: como está tudo agora, ou como foi o dia. `problem` é o aviso de uma plataforma de live. */
 export function headline(day: Day, accounts: Pick<AccountView, "id" | "name" | "status" | "open">[], problem: string | null): { title: string; text: string } {
-  // Os mesmos baús que aparecem como estrelas na tela.
-  const chests = day.events.filter((one) => one.kind === "chest").length
-  const text = [falls(day), chests ? `O farm pegou ${many(chests, "baú", "baús")}.` : "", day.now === null ? "" : (problem ?? "")].filter(Boolean).join(" ")
+  const text = [falls(day), day.now === null ? "" : (problem ?? "")].filter(Boolean).join(" ")
   if (day.now === null) {
     const played = Math.max(0, ...day.lanes.filter((lane) => lane.key.startsWith("account:")).map((lane) => lane.spans.reduce((sum, one) => sum + one.to - one.from, 0)))
     return { title: played < 60_000 ? "Nenhuma conta rodou nesse dia" : `${lasted(played)} de jogo`, text }
@@ -103,18 +101,9 @@ export function sentence({ events }: Row, now: number | null): { strong: string;
       return { strong: `${one.who} encerrou a live`, text: where }
     case "call":
       return { strong: `Farm ${one.lane === "kick" ? "da Kick" : "da Twitch"} parado.`, text: events.length === 1 ? one.who : `${one.who} O aviso se repete desde ${clock(events.at(-1)!.at)}.` }
+    case "redeem":
+      return { strong: "Bônus resgatado:", text: `${one.what ?? "do PokeIdle"}, com os pontos de ${one.who} ${where}` }
     case "app":
       return { strong: "Zugso Deck aberto", text: one.who === "0" ? "sem nenhuma conta" : `com ${many(Number(one.who), "conta", "contas")}` }
   }
-}
-
-/** Separa períodos ao mesmo tempo em linhas, para duas lives juntas não ficarem uma por cima da outra. */
-export function stack(spans: Span[]): Span[][] {
-  const rows: Span[][] = []
-  for (const one of [...spans].sort((a, b) => a.from - b.from)) {
-    const free = rows.find((row) => row.at(-1)!.to <= one.from)
-    if (free) free.push(one)
-    else rows.push([one])
-  }
-  return rows
 }

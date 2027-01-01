@@ -5,7 +5,7 @@ const KEEP = 30
 const JOIN = 150_000
 /** Só o tempo que passa não precisa ir ao disco a toda hora. */
 const PAUSE = 300_000
-const KINDS = new Set(["chest", "fall", "live", "end", "call", "app"])
+const KINDS = new Set(["chest", "fall", "live", "end", "call", "app", "redeem"])
 const midnight = (now: number, back = 0) => {
   const at = new Date(now)
   return new Date(at.getFullYear(), at.getMonth(), at.getDate() - back).getTime()

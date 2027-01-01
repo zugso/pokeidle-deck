@@ -82,6 +82,16 @@ async function launch(game, data = mkdtempSync(path.join(os.tmpdir(), "deck-e2e-
       await ui.locator(".side").getByRole("button", { name: /^Farm (\d|Desligado|Precisa)/ }).click()
       return ui.getByRole("region", { name: site, exact: true })
     },
+    /** Abre um assunto recolhido da tela Farm. */
+    fold: async (site, title) => {
+      const button = site.locator(".fold").filter({ hasText: title })
+      if ((await button.getAttribute("aria-expanded")) === "false") await button.click()
+    },
+    /** Escolhe um item de uma lista aberta pelo botão. */
+    choose: async (button, label) => {
+      await button.click()
+      await (await layer()).getByRole("menuitemradio", { name: label, exact: true }).click()
+    },
     ask: (name, ...args) => ui.evaluate(([name, args]) => window.deck[name](...args), [name, args]),
     views: () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].contentView.children.filter((one) => one.webContents && /^http:..127.0.0.1:\d+.$/.test(one.webContents.getURL())).map((one) => ({ ...one.getBounds(), visible: one.getVisible() }))),
     quit: async () => { const closed = app.waitForEvent("close"); await app.evaluate(({ app }) => void setTimeout(() => app.quit(), 0)); await closed },
@@ -446,13 +456,14 @@ const tests = {
     const farm = async (platform = "twitch") => (await deck.state()).lives[platform]
     const watching = async (platform) => (await farm(platform)).channels.filter((one) => one.watching).map((one) => one.name).join()
     const windows = () => deck.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)
-    const row = (name) => ui.locator(".tile, .channels li").filter({ has: ui.getByText(new RegExp(`^${name}$`, "i")) })
+    const row = (name) => ui.locator(".lives-now li, .channels li").filter({ has: ui.getByText(new RegExp(`^${name}$`, "i")) })
     const inside = () => deck.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].contentView.children.filter((one) => one.webContents && /(twitch|kick)\/\w/.test(one.webContents.getURL())).length)
     let site
     const add = async (...names) => {
+      await deck.fold(site, "Adicionar canal")
       for (const name of names) {
         await site.getByRole("textbox", { name: /^Canal da/ }).fill(name)
-        await site.getByRole("button", { name: "Adicionar canal" }).click()
+        await site.getByRole("button", { name: "Adicionar", exact: true }).click()
         await until(`${name} na lista`, async () => (await site.getByRole("textbox", { name: /^Canal da/ }).inputValue()) === "")
       }
     }
@@ -468,27 +479,29 @@ const tests = {
     // Entrar abre uma janela do site, que se fecha sozinha.
     await ui.getByRole("button", { name: "Entrar na Twitch" }).click()
     await until("a janela de login", async () => (await windows()) === 2)
-    await site.getByText("Conectada").waitFor()
+    await site.getByRole("button", { name: "Sair" }).waitFor()
     await until("a janela fechar", async () => (await windows()) === 1)
     await until("os dois primeiros ao vivo", async () => (await watching()) === "bia,caio")
     assert.equal(await inside(), 0, "as lives ficam fora da janela")
     await until("pontos, baús e tempo", async () => { const { today } = await farm(); return today.points >= 120 && today.chests === 2 && today.watched > 1000 })
     await until("a menor qualidade", async () => (await farm()).channels.filter((one) => one.watching).every((one) => one.height === 160))
     // Cada live farmada mostra a imagem do vídeo, a qualidade, a memória e quanto rendeu.
-    await until("os quadros das lives", () => ui.evaluate(() => [...document.querySelectorAll(".tile")].filter((one) => one.querySelector(".shot img")?.naturalWidth === 320 && /160p/.test(one.textContent) && /Farmando há\d+ min/.test(one.textContent) && /Nesta live\+[1-9]/.test(one.textContent) && /[\d.]+ MB/.test(one.textContent)).length === 2))
+    await until("os quadros das lives", () => ui.evaluate(() => [...document.querySelectorAll(".lives-now:not(.queue) li")].filter((one) => one.querySelector(".thumb img")?.naturalWidth === 320 && /Farmando há \d+ min/.test(one.textContent) && /\+[1-9]/.test(one.textContent) && /160p[^]*[\d.]+ MB/.test(one.querySelector(".text").title)).length === 2))
     const queue = () => ui.evaluate(() => [...document.querySelectorAll(".queue li")].map((one) => `${one.querySelector(".turn-number").textContent}:${one.querySelector(".name").textContent.toLowerCase()}`).join())
     assert.equal(await queue(), "1:duda")
     assert.deepEqual(await ui.evaluate(() => [...document.querySelectorAll(".farmed .name")].map((one) => one.textContent.toLowerCase())), ["bia", "caio"], "a lateral diz quem está sendo farmado")
 
     // Menos lives ao mesmo tempo, nenhuma, e de volta às duas.
-    await site.getByRole("button", { name: "1", exact: true }).click()
+    const most = site.getByRole("button", { name: /^Lives ao mesmo tempo/ })
+    await deck.choose(most, "1 live por vez")
     await until("só a primeira", async () => (await watching()) === "bia")
-    await site.getByRole("button", { name: "Nenhuma" }).click()
+    await deck.choose(most, "Nenhuma live")
     await until("nenhuma", async () => (await watching()) === "")
-    await site.getByRole("button", { name: "2", exact: true }).click()
+    await deck.choose(most, "2 lives por vez")
     await until("as duas de novo", async () => (await watching()) === "bia,caio")
 
     // O histórico mostra o dia de hoje pelo mouse e pelo teclado.
+    await deck.fold(site, "Pontos")
     await site.locator(".slot").last().hover()
     await site.locator(".history header").filter({ hasText: /sexta|sábado|domingo|segunda|terça|quarta|quinta/ }).filter({ hasText: /pontos, 2 baús/ }).waitFor()
     await site.locator(".plot").focus()
@@ -515,7 +528,7 @@ const tests = {
     await until("sair da fila", async () => (await queue()) === "1:caio")
 
     // Abrir o canal mostra a mesma página, e voltar a esconde sem parar o farm.
-    await row("duda").getByRole("button", { name: "Abrir canal" }).click()
+    await row("duda").getByRole("button", { name: /^Abrir canal/ }).click()
     await until("a página na janela", async () => (await inside()) === 1)
     await ui.getByRole("button", { name: "Voltar" }).click()
     await until("a página fora da janela", async () => (await inside()) === 0)
@@ -532,14 +545,14 @@ const tests = {
     site = await deck.farm("Kick")
     box.noPoints.add("fabi")
     box.live.add("kick:fabi")
-    assert.equal(await ui.getByText("Bônus do PokeIdle").count(), 0, "sem canal com bônus, a troca não aparece")
     box.official.add("eva")
     // Vários de uma vez, com um que não serve.
+    await deck.fold(site, "Adicionar canal")
     await site.getByRole("textbox", { name: /^Canal da/ }).fill("fabi, kick.com/Eva https://twitch.tv/x")
-    await site.getByRole("button", { name: "Adicionar canal" }).click()
+    await site.getByRole("button", { name: "Adicionar", exact: true }).click()
     await ui.getByText("Não reconheci: https://twitch.tv/x.").waitFor()
     await site.getByRole("textbox", { name: /^Canal da/ }).fill("")
-    await ui.getByRole("heading", { name: "Bônus do PokeIdle" }).waitFor()
+    await until("as recompensas", async () => (await farm("kick")).channels.every((one) => one.packs))
     assert.deepEqual((await farm("kick")).channels.map((one) => [one.title, one.packs?.length ?? null]), [["Fabi", 0], ["Eva", 4]])
     // As escolhas da troca ficam guardadas. Ela começa desligada.
     assert.equal((await deck.state()).lives.exchange.on, false)
@@ -551,7 +564,7 @@ const tests = {
     await ui.getByRole("button", { name: "Entrar na Kick" }).click()
     await until("as duas da Kick", async () => (await watching("kick")) === "fabi,eva")
     await until("160p na Kick", async () => (await farm("kick")).channels[1].height === 160)
-    await ui.getByText("Este canal não mostra pontos.").waitFor()
+    await site.getByText("Este canal não mostra pontos.").waitFor()
     assert.equal(await watching("kick"), "eva")
 
     // Vídeo parado: recarrega, e volta.
@@ -603,6 +616,65 @@ const tests = {
     await game.stop()
   },
 
+  /** O resgate automático: no canal certo, pelo bônus certo, e só quando o saldo cai de verdade. */
+  async resgate() {
+    const game = await fakeGame()
+    const { box } = game
+    for (const one of ["twitch:lia", "kick:eva", "kick:gabi", "kick:hugo"]) box.live.add(one)
+    for (const one of ["eva", "gabi", "hugo"]) box.official.add(one)
+    box.start = 250
+    let deck = await launch(game)
+    const { ui } = deck
+    const lives = async () => (await deck.state()).lives
+    const channel = async (platform, name) => (await lives())[platform].channels.find((one) => one.name === name)
+    await deck.add("Ana")
+    // A Lia é streamer do PokeIdle. Na Twitch, só eles têm o bônus.
+    await deck.app.evaluate(({ webContents }) => webContents.getAllWebContents().find((one) => /^http:..127.0.0.1:\d+.$/.test(one.getURL())).mainFrame.executeJavaScript("document.body.insertAdjacentHTML('beforeend', '<div id=tw-corpo><a class=\"tw-canal com-pontos\" href=\"https://www.twitch.tv/lia\"><span class=tw-canal-nome>Lia</span></a></div>')"))
+    await until("a Lia na lista", async () => !!(await channel("twitch", "lia"))?.packs?.length)
+    await deck.ask("addChannel", "kick", "eva")
+    for (const platform of ["twitch", "kick"]) await deck.ask("signIn", platform)
+    await until("assistir", async () => (await channel("twitch", "lia")).watching && (await channel("kick", "eva")).watching)
+    // O Hugo juntou pontos e voltou para a fila.
+    await deck.ask("setMost", "kick", 1)
+    await deck.ask("addChannel", "kick", "hugo")
+    await deck.ask("farmNow", "kick", "hugo")
+    await until("o saldo do Hugo", async () => (await channel("kick", "hugo")).points >= 200)
+    await deck.ask("farmNow", "kick", "eva")
+    await until("a Eva de volta", async () => (await channel("kick", "eva")).watching && !(await channel("kick", "hugo")).watching)
+    assert.deepEqual(box.redeemed, [], "desligado, nada é resgatado")
+
+    // Ligar resgata nos dois. A Twitch custa 300 e mostra uma apresentação antes. O limite do dia segura o resto.
+    await deck.farm("Kick")
+    await deck.choose(ui.getByRole("button", { name: /^Limite por dia/ }), "3 h")
+    await ui.getByRole("switch", { name: "Resgatar bônus do PokeIdle" }).click()
+    await until("um resgate em cada canal, com o da fila", () => ["twitch:lia", "kick:eva", "kick:hugo"].every((one) => box.redeemed.some((done) => done.startsWith(one + ":Bônus +15% XP PokeIdle"))), 40_000)
+    await until("as horas do dia", async () => (await lives()).hours === 3, 40_000)
+    const done = [...box.redeemed]
+    assert.ok(done.every((one) => /:Bônus \+15% XP PokeIdle( \(3h\))?$/.test(one)), done.join())
+    await wait(4000)
+    assert.deepEqual(box.redeemed, done, "passou do limite do dia")
+    assert.ok((await channel("kick", "eva")).watching, "o farm continua depois do resgate")
+    await until("a visita ao Hugo terminar", async () => !(await channel("kick", "hugo")).watching)
+    assert.deepEqual((await lives()).kick.now, ["eva"], "ninguém perdeu a vez")
+    await deck.ask("removeChannel", "kick", "hugo")
+    await ui.getByText("Hoje: 3 h resgatadas").waitFor()
+    await ui.getByRole("button", { name: "Dashboard", exact: true }).click()
+    await ui.locator(".event").filter({ hasText: /Bônus resgatado: \d h de \+15% de XP, com os pontos de (Lia|Eva)/ }).first().waitFor()
+
+    // Um botão que não faz nada: o saldo não cai, nada é contado, e depois de 3 falhas a troca se desliga e avisa.
+    await deck.ask("removeChannel", "kick", "eva")
+    await deck.ask("removeChannel", "twitch", "lia")
+    box.stuck.add("gabi")
+    await deck.ask("setExchange", { hours: 24 })
+    await deck.ask("addChannel", "kick", "gabi")
+    await until("desligar sozinha", async () => (await lives()).exchange.on === false, 55_000)
+    assert.equal((await lives()).hours, 3)
+    assert.match((await lives()).refused, /falhou 3 vezes/)
+    assert.deepEqual(deck.errors, [])
+    await deck.quit()
+    await game.stop()
+  },
+
   /** A lista de streamers que o jogo mostra, e o farm sem conta vinculada. */
   async streamers() {
     const game = await fakeGame()
@@ -632,10 +704,10 @@ const tests = {
     await hide()
     assert.deepEqual((await farm()).channels.map((one) => one.partner), ["on", "on", "on", "waiting"])
     await deck.farm("Twitch")
-    await row("Twitch").filter({ hasText: "2 de 4 streamers" }).waitFor()
-    await row("Kick").filter({ hasText: "1 de 2 streamers" }).waitFor()
+    await row("Twitch").filter({ hasText: "2 online" }).waitFor()
+    await row("Kick").filter({ hasText: "1 online" }).waitFor()
     box.live.add("kick:gabi")
-    await row("Kick").filter({ hasText: "2 de 2 streamers" }).waitFor()
+    await row("Kick").filter({ hasText: "2 online" }).waitFor()
 
     // Sem conta, ligar o farm pede para vincular. Desistir deixa desligado.
     const toggle = ui.getByRole("switch", { name: "Farm", exact: true })
@@ -674,7 +746,7 @@ const tests = {
     await toggle.click()
     await until("desligar", async () => !(await farm("kick")).channels.some((one) => one.watching))
     box.live.delete("kick:gabi")
-    await row("Kick").filter({ hasText: "1 de 2 streamers" }).waitFor()
+    await row("Kick").filter({ hasText: "1 online" }).waitFor()
 
     // O que a pessoa tira não volta, quem sai do jogo sai daqui, e o que ela pôs fica. Tudo isso vale ao reabrir.
     await deck.ask("removeChannel", "twitch", "duda")
@@ -686,7 +758,7 @@ const tests = {
     assert.equal(await names("twitch"), "bia,lia,nina")
     assert.deepEqual((await farm()).partners, { total: 3, live: (await farm()).partners.live, synced: true })
     await deck.farm("Twitch")
-    await row("Twitch").filter({ hasText: "1 de 3 streamers" }).waitFor()
+    await row("Twitch").filter({ hasText: "2 online" }).waitFor()
 
     // Sem seguir o jogo, a lista é só da pessoa.
     await deck.ask("settings", { syncChannels: false })
@@ -830,15 +902,22 @@ const tests = {
     assert.equal(await ui.getByRole("button", { name: "Contas lado a lado" }).count(), 0)
     await ui.getByRole("heading", { level: 1, name: /^Tudo rodando desde/ }).waitFor()
     await ui.getByText("Nenhuma conta caiu hoje.").waitFor()
-    await until("a imagem das duas contas", () => ui.evaluate(() => document.querySelectorAll(".screen .pic img").length === 2))
+    await until("a imagem das duas contas", () => ui.evaluate(() => document.querySelectorAll(".card .pic img").length === 2))
     assert.equal((await deck.views()).filter((one) => one.visible).length, 0, "nenhuma página por cima")
-    await until("as faixas", () => ui.evaluate(() => document.querySelectorAll(".lane .span").length >= 3))
-    await ui.getByText("Baú coletado").waitFor()
+    const card = (name, at = ui) => at.locator(".card").filter({ has: at.getByText(name, { exact: true }) })
+    await card("Ana").filter({ hasText: /Rodando há \d+ min.*Sem quedas/ }).waitFor()
+    await until("as barras do dia", () => ui.evaluate(() => document.querySelectorAll(".strip-day i:not(.fall)").length >= 2))
+    // O farm do dia: pontos, baús e o canal que está rendendo. Um baú não enche a lista de acontecimentos.
+    const site = ui.getByRole("group", { name: "Twitch", exact: true })
+    await site.filter({ hasText: /\+\d+pontos/ }).filter({ hasText: /1 baú/ }).waitFor()
+    await site.locator("li").filter({ hasText: /^B?bia.*agora/i }).waitFor()
+    assert.equal(await ui.locator(".event").filter({ hasText: "Baú" }).count(), 0)
 
     // Uma conta cai e volta: a frase, a faixa e a lista contam a mesma história.
     await deck.app.evaluate(({ webContents }) => webContents.getAllWebContents().filter((one) => /^http:..127.0.0.1:\d+.$/.test(one.getURL())).sort((a, b) => a.id - b.id)[0].forcefullyCrashRenderer())
     await ui.getByText(/^Ana caiu às .+ e voltou em \d segundos?\./).waitFor()
-    assert.equal(await ui.locator(".lane .fall").count(), 1)
+    assert.equal(await card("Ana").locator(".fall").count(), 1)
+    await card("Ana").filter({ hasText: "1 queda" }).waitFor()
     await ui.locator(".event").filter({ hasText: /Ana fechou sozinha e voltou/ }).waitFor()
 
     // Fechar no meio de uma queda encerra a queda.
@@ -853,15 +932,12 @@ const tests = {
     game.server.broken = false
     await ui.getByRole("heading", { level: 1, name: "1 de 2 contas rodando" }).waitFor()
 
-    // Uma faixa filtra a lista. Uma estrela destaca o baú.
-    await ui.locator(".lane .who").filter({ hasText: "Ana" }).click()
-    await ui.getByRole("heading", { name: "O que aconteceu com Ana" }).waitFor()
-    assert.equal(await ui.locator(".event").count(), 1)
-    await ui.getByRole("button", { name: "Mostrar tudo" }).click()
-    await ui.locator(".star").first().click()
-    await ui.locator(".event.hot").filter({ hasText: "no canal bia" }).waitFor()
+    // O botão do resumo leva à tela Farm.
+    await ui.getByRole("button", { name: "Abrir o Farm" }).click()
+    await ui.getByRole("heading", { level: 1, name: "Farm" }).waitFor()
+    await ui.getByRole("button", { name: "Dashboard", exact: true }).click()
 
-    // Clicar na imagem abre a conta. O Dashboard volta com o histórico ao reabrir o app.
+    // Clicar no cartão abre a conta. O Dashboard volta com o histórico ao reabrir o app.
     await ui.getByRole("button", { name: /^Abrir Ana/ }).click()
     await until("a conta na tela", async () => (await deck.views()).some((one) => one.visible))
     await deck.quit()
@@ -875,14 +951,15 @@ const tests = {
     // As contas nunca apareceram desde que o app abriu, e mesmo assim têm foto.
     await until("as imagens sem nunca mostrar", async () => (await again.state()).accounts.filter((one) => one.open).every((one) => one.photo))
     assert.ok(!readdirSync(path.join(deck.data, "registros")).some((name) => readFileSync(path.join(deck.data, "registros", name), "utf8").includes("a foto não saiu")))
-    // Remover a conta tira também a faixa e os acontecimentos dela.
-    await again.ui.locator(".lane .who").filter({ hasText: "Bia" }).waitFor()
+    // Remover a conta tira também o cartão e os acontecimentos dela.
+    await card("Bia", again.ui).waitFor()
     await again.pick("Bia", "Remover")
     await again.reply("Remover")
-    await until("a faixa sumir", () => again.ui.evaluate(() => ![...document.querySelectorAll(".lane .who, .event")].some((one) => one.textContent.includes("Bia"))))
+    await until("o cartão sumir", () => again.ui.evaluate(() => ![...document.querySelectorAll(".card, .event")].some((one) => one.textContent.includes("Bia"))))
     await again.ui.getByRole("button", { name: "Dia anterior" }).click()
     await again.ui.getByRole("heading", { level: 1, name: "1 minuto de jogo" }).waitFor()
-    assert.equal(await again.ui.locator(".screen").count(), 0)
+    assert.equal(await again.ui.locator(".card .pic").count(), 0)
+    await card("Ana", again.ui).filter({ hasText: "1 min no dia" }).waitFor()
     assert.equal(await again.ui.getByRole("button", { name: "Dia anterior" }).isDisabled(), true)
     assert.deepEqual([...deck.errors, ...again.errors], [])
     await again.quit()
@@ -936,7 +1013,7 @@ const tests = {
     writeFileSync(path.join(deck.data, "atualizacao", "instalando.json"), JSON.stringify({ ...release, version }))
     deck = await launch(game, deck.data)
     await deck.ui.getByRole("heading", { name: `O que mudou na versão ${version}` }).waitFor()
-    await until("a imagem da conta", () => deck.ui.evaluate(() => document.querySelectorAll(".screen .pic img").length === 1))
+    await until("a imagem da conta", () => deck.ui.evaluate(() => document.querySelectorAll(".card .pic img").length === 1))
     await shoot(deck, "novidades")
     await deck.ui.getByRole("button", { name: "Entendi" }).click()
     await until("sumir", async () => (await deck.state()).update.updated === undefined)
@@ -963,16 +1040,23 @@ const tests = {
     const now = Date.now(), day = new Date().setHours(0, 0, 0, 0), part = (x) => Math.round(day + (now - day) * x)
     const spans = ids.flatMap((id, i) => [{ lane: `account:${id}`, label: "", from: part(0.1), to: part(0.3) }, { lane: `account:${id}`, label: "", from: part(0.42 + i * 0.01), to: now - 20_000 }])
     spans.push({ lane: "twitch", label: "lia", from: part(0.45), to: now - 20_000 }, { lane: "twitch", label: "bia", from: part(0.6), to: now - 20_000 }, { lane: "kick", label: "canal_de_exemplo", from: part(0.43), to: part(0.8) }, { lane: "kick", label: "eva", from: part(0.81), to: now - 20_000 })
-    const events = [{ at: part(0.42), lane: "app", kind: "app", who: "4" }, ...[0.47, 0.52, 0.58, 0.63, 0.7, 0.78, 0.86, 0.94].map((x, i) => ({ at: part(x), lane: "twitch", kind: "chest", who: i < 5 ? "lia" : "bia" })), { at: part(0.66), lane: `account:${ids[1]}`, kind: "fall", who: "Segunda", why: "offline", back: part(0.66) + 12_000 }, { at: part(0.8), lane: "kick", kind: "end", who: "canal_de_exemplo" }, { at: part(0.81), lane: "kick", kind: "live", who: "eva" }].sort((a, b) => a.at - b.at)
+    const last = day - 86_400_000, past = (hour) => last + hour * 3_600_000
+    for (const [i, id] of ids.entries()) spans.push({ lane: `account:${id}`, label: "", from: past(8 + i), to: past(22) })
+    spans.push({ lane: "twitch", label: "lia", from: past(10), to: past(13) })
+    spans.sort((a, b) => a.from - b.from)
+    const events = [{ at: past(15), lane: `account:${ids[2]}`, kind: "fall", who: "Farm", why: "site", back: past(15.4) }, { at: part(0.42), lane: "app", kind: "app", who: "4" }, ...[0.47, 0.52, 0.58, 0.63, 0.7, 0.78, 0.86, 0.94].map((x, i) => ({ at: part(x), lane: "twitch", kind: "chest", who: i < 5 ? "lia" : "bia" })), { at: part(0.66), lane: `account:${ids[1]}`, kind: "fall", who: "Segunda", why: "offline", back: part(0.66) + 12_000 }, { at: part(0.8), lane: "kick", kind: "end", who: "canal_de_exemplo" }, { at: part(0.81), lane: "kick", kind: "live", who: "eva" }].sort((a, b) => a.at - b.at)
     writeFileSync(path.join(deck.data, "historico.json"), JSON.stringify({ spans, events, names: Object.fromEntries(ids.map((id, i) => [`account:${id}`, ["Principal", "Segunda", "Farm", "Reserva"][i]])) }))
     deck = await launch(game, deck.data)
     const size = (width, height) => deck.app.evaluate(({ BrowserWindow }, [w, h]) => BrowserWindow.getAllWindows()[0].setContentSize(w, h), [width, height])
     await size(1280, 860)
-    await until("as imagens", () => deck.ui.evaluate(() => document.querySelectorAll(".screen .pic img").length === 4))
+    await until("as imagens", () => deck.ui.evaluate(() => document.querySelectorAll(".card .pic img").length === 4))
     await wait(1500)
     await shoot(deck, "hoje")
-    await deck.ui.locator(".lane .who").filter({ hasText: "Twitch" }).click()
-    await shoot(deck, "hoje-faixa")
+    await size(1902, 1009)
+    await shoot(deck, "hoje-larga")
+    await deck.ui.getByRole("button", { name: "Dia anterior" }).click()
+    await shoot(deck, "hoje-ontem")
+    await deck.ui.getByRole("button", { name: "Próximo dia" }).click()
     await size(960, 600)
     await deck.ask("settings", { compact: true })
     await shoot(deck, "hoje-pequena")
@@ -1019,7 +1103,7 @@ const tests = {
     await deck.ask("farm", false)
     await shoot(deck, "lives-pausada")
     await deck.ask("farm", true)
-    await ui.getByRole("button", { name: "Abrir canal" }).first().click()
+    await ui.getByRole("button", { name: /^Abrir canal/ }).first().click()
     await shoot(deck, "lives-canal")
     await deck.quit()
 
@@ -1043,11 +1127,12 @@ const tests = {
     await until("assistir na Kick", async () => (await kick.state()).lives.kick.channels.filter((one) => one.watching && one.height === 160).length === 2)
     await wait(2500)
     await shoot(kick, "kick-nova")
+    await kick.fold(side, "Pontos")
     await side.getByRole("button", { name: "90 dias" }).click()
     await side.locator(".slot").nth(60).hover()
     await shoot(kick, "kick-90")
     await kick.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(960, 600))
-    await kick.ui.locator(".channels").first().scrollIntoViewIfNeeded()
+    await kick.ui.locator(".site").last().scrollIntoViewIfNeeded()
     await shoot(kick, "kick-pequena")
     await kick.quit()
     await game.stop()

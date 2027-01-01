@@ -1,6 +1,7 @@
 import type { Pack, Platform } from "../../shared/types"
 import { readPacks } from "./bonus"
 import type { Answer } from "./look"
+import { TWITCH_PACKS } from "./redeem"
 
 /** O que se lê de uma página de live. Nunca inclui chat, sessão ou dados da conta. */
 export type Reading = { /** O endereço da página, para saber se ela ainda é a do canal. */ path: string; playing: boolean; time: number; height: number; points: string | null; chest: boolean; signedOut: boolean; human: boolean }
@@ -20,6 +21,10 @@ export type Site = {
   profile?(channel: string, look: (url: string) => Promise<Answer>): Promise<Pick<About, "title" | "photo">>
   /** Os bônus do PokeIdle que o canal dá por pontos. */
   packs?(channel: string, look: (url: string) => Promise<Answer>): Promise<Pack[]>
+  /** Os bônus de sempre, quando o site não tem essa consulta. Valem só para os streamers do PokeIdle. */
+  usual?: Pack[]
+  /** O que abre a janela de pontos. */
+  rewards: string
   /** O canal de um endereço do site. */
   at(path: string): string
   /** `play`: volta a tocar um vídeo parado. Não vale com a pessoa olhando a página. */
@@ -109,6 +114,8 @@ export function sites(fake?: string): Record<Platform, Site> {
         const tag = (name: string) => new RegExp(`<meta property="og:${name}" content="([^"]+)"`).exec(body)?.[1]
         return { title: tag("title")?.replace(/ - Twitch$/, ""), photo: tag("image") }
       },
+      usual: TWITCH_PACKS,
+      rewards: '[data-test-selector="copo-balance-string"]',
       read: reading({ video: "video", points: '[data-test-selector="copo-balance-string"]', chest: CHEST, signedOut: '[data-a-target="login-button"]' }),
       frame: frame("video"),
       claim: `document.querySelector(${JSON.stringify(CHEST)})?.closest("button")?.click()`,
@@ -139,6 +146,7 @@ export function sites(fake?: string): Record<Platform, Site> {
         if (answer.status !== 200) throw new Error(`resposta ${answer.status}`)
         return readPacks(JSON.parse(answer.body))
       },
+      rewards: '[data-testid="channel-points-button"]',
       read: reading({ video: "#video-player", points: '[data-testid="channel-points-value"]', signedOut: '[data-testid="login"]' }),
       frame: frame("#video-player"),
       prefer: `sessionStorage.getItem("stream_quality") === "160" || (sessionStorage.setItem("stream_quality", "160"), false)`,

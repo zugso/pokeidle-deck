@@ -26,7 +26,7 @@ Gratuito, de código aberto e sem cadastro no app.
 - **Volta sozinho.** Se um jogo cai ou a internet falha, o app tenta de novo.
 - **Atualização com um clique.** Um botão aparece na lateral quando sai uma versão nova.
 
-O app **não joga por você**: não clica nem altera nada dentro do jogo. Também não compra, não vende e não resgata recompensas de canal.
+O app **não joga por você**: não clica nem altera nada dentro do jogo, e não compra nem vende nada.
 
 ## Instalar
 
@@ -72,7 +72,8 @@ O app assiste a quem estiver ao vivo e mostra a imagem da live, há quanto tempo
 - **Fila:** arraste para mudar a ordem. **Farmar agora** fura a fila, e **Passar a vez** chama o próximo.
 - **Seus canais:** dá para adicionar outros, vários de uma vez.
 - **Histórico:** os pontos de cada dia, em 7, 30 ou 90 dias.
-- **Recompensas:** use **Abrir canal** para ver a live dentro do app e resgatar você mesmo.
+- **Resgate automático:** ligue a chave no topo da tela Farm e escolha o bônus do PokeIdle. Quando um canal junta pontos, o app resgata na página dele, com a reserva por canal e o limite de horas por dia que você definir. Vincule a Twitch e a Kick dentro do jogo antes; começa desligado.
+- **Abrir canal:** clique na imagem da live para ver a página dela dentro do app.
 - **Login expirado ou verificação de humano:** o farm daquele site para, e você recebe um aviso.
 
 > [!WARNING]

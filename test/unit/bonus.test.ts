@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { pick, readPacks } from "../../src/main/lives/bonus"
+import { TWITCH_PACKS } from "../../src/main/lives/redeem"
 import { channelNames } from "../../src/main/lives/rules"
 import { Totals } from "../../src/main/lives/totals"
 
@@ -19,6 +20,10 @@ describe("bônus do PokeIdle", () => {
   it("um canal sem o bônus de XP do PokeIdle não é oficial", () => {
     expect(readPacks({ data: [reward("Shiny Boost", 10), reward("+10% XP no LoL Idle", 50)] })).toEqual([])
     for (const bad of [null, {}, { data: 1 }, { data: [null, { title: 3 }, reward("Bônus +15% XP PokeIdle", 0), reward("Bônus +15% XP PokeIdle", -5)] }]) expect(readPacks(bad)).toEqual([])
+  })
+  it("os preços da Twitch, com os nomes que aparecem na tela", () => {
+    expect(TWITCH_PACKS.filter((one) => one.kind === "xp").map((one) => [one.title, one.cost])).toEqual([["Bônus +15% XP PokeIdle", 300], ["Bônus +15% XP PokeIdle (3h)", 900], ["Bônus +15% XP PokeIdle (5h)", 1500], ["Bônus +15% XP PokeIdle (10h)", 3000]])
+    expect(pick(TWITCH_PACKS, "xp", 590, 0, 24)?.hours).toBe(1)
   })
   it("marca o que está desligado ou pede texto", () => {
     const packs = readPacks({ data: [reward("Bônus +15% XP PokeIdle", 200, { is_enabled: false }), reward("Bônus +15% XP PokeIdle (3h)", 600, { is_paused: true }), reward("Bônus +15% XP PokeIdle (5h)", 1000, { is_user_input_required: true })] })
