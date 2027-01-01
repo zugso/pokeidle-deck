@@ -294,8 +294,8 @@ async function remove(id: string) {
   if (!account) return
   const sure = await overlay.ask({ title: `Remover “${account.name}”?`, text: "O login salvo desta conta sai do Zugso Deck. A conta continua existindo no jogo.", no: "Cancelar", yes: "Remover", danger: true })
   if (!sure || !named(id) || !(await views.leave(id))) return
-  past.ended(`account:${id}`, Date.now())
   accounts.remove(id)
+  past.only(accounts.state().accounts.map((one) => one.id))
   views.close(id)
   arrange()
   await views.erase(id)
@@ -482,6 +482,8 @@ function start() {
   overlay = new Overlay({ preload: path.join(here, "../preload/index.cjs"), window: live, load: (view) => show(view.webContents, "camada") })
   past = new History(readSafe(file("historico.json")), (data) => writeSafe(file("historico.json"), data))
   totals = new Totals(readSafe(file("totais.json")), (data) => writeSafe(file("totais.json"), data))
+  // Rastros de contas removidas em versões antigas. Sem nenhuma conta, a lista pode só não ter aberto: nada é apagado.
+  if (accounts.state().accounts.length) past.only(accounts.state().accounts.map((one) => one.id))
   past.note({ at: Date.now(), lane: "app", kind: "app", who: String(accounts.state().accounts.filter((one) => one.open).length) })
   views = new Views({
     game,

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react"
-import type { Layout, Platform, State, Usage } from "../../shared/types"
+import type { Layout, State, Usage } from "../../shared/types"
 import { Cells } from "./Cells"
 import { Icon, type IconName } from "./Icon"
-import { LivesPage } from "./Lives"
+import { FarmPage } from "./Lives"
 import { SettingsPage } from "./Settings"
 import { Sidebar } from "./Sidebar"
 import { Today } from "./Today"
@@ -14,7 +14,7 @@ const LAYOUTS: { size: Layout; icon: IconName; label: string }[] = [
   { size: 4, icon: "four", label: "Ver 4 contas" },
 ]
 
-export type Page = "today" | "accounts" | "settings" | Platform
+export type Page = "today" | "accounts" | "settings" | "farm"
 type Message = { text: string; problem: boolean } | null
 
 export type Run = (asked: Promise<string | null>) => Promise<void>
@@ -41,7 +41,9 @@ export function App() {
       }),
       window.deck.onPlatform((platform) => {
         void window.deck.cover(true)
-        setPage(platform)
+        setPage("farm")
+        // O aviso era de um dos sites: a tela abre nele.
+        setTimeout(() => document.getElementById(`farm-${platform}`)?.scrollIntoView({ block: "nearest" }), 100)
       }),
       window.deck.onAccounts(() => {
         void window.deck.cover(false)
@@ -122,7 +124,7 @@ export function App() {
       ) : page === "accounts" ? (
         <Cells {...shared} />
       ) : (
-        <LivesPage key={page} state={state} usage={usage} run={run} platform={page} />
+        <FarmPage state={state} usage={usage} run={run} />
       )}
     </div>
   )

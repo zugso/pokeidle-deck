@@ -1,4 +1,4 @@
-import { type DragEvent, Fragment, useState } from "react"
+import { type DragEvent, useState } from "react"
 import type { AccountView, State, Usage } from "../../shared/types"
 import type { Update } from "../../shared/updates"
 import type { Naming, Page, Run } from "./App"
@@ -42,6 +42,10 @@ export function Sidebar({ state, usage, run, naming, setNaming, rename, add, sho
   const { lives, settings } = state
   /** Sem conta vinculada não há farm, mesmo que ele esteja ligado. */
   const farming = !lives.paused && (lives.twitch.signed || lives.kick.signed)
+  const sites = ["twitch", "kick"] as const
+  const farmed = sites.flatMap((platform) => lives[platform].now.flatMap((name) => lives[platform].channels.filter((one) => one.name === name).map((one) => ({ platform, one }))))
+  const online = sites.reduce((sum, platform) => sum + lives[platform].channels.filter((one) => one.live).length, 0)
+  const stuck = sites.some((platform) => lives[platform].problem)
   const shown = state.slots.slice(0, state.layout)
   const from = state.accounts.findIndex((one) => one.id === dragged)
   const stop = () => (setDragged(null), setOver(null))
@@ -62,7 +66,13 @@ export function Sidebar({ state, usage, run, naming, setNaming, rename, add, sho
           <span className="lead"><Icon name="dashboard" /></span>
           <span className="wide">Dashboard</span>
         </button>
+        <button className="row" aria-current={page === "farm"} title={farming ? `Farmando ${farmed.length} de ${online} streamers online` : "O farm está desligado"} onClick={() => go("farm")}>
+          <span className="lead"><Icon name={farming ? "play" : "pause"} />{(stuck || farmed.length > 0) && <i className={`sign corner ${stuck ? "error" : "open"}`} />}</span>
+          <span className="wide name">Farm</span>
+          <span className="wide size">{stuck ? "Precisa de você" : farming ? `${online} online` : "Desligado"}</span>
+        </button>
 
+        <section>
         <h2 className="wide">Contas</h2>
         <ul>
           {state.accounts.map((one, index) => {
@@ -120,40 +130,25 @@ export function Sidebar({ state, usage, run, naming, setNaming, rename, add, sho
             <span className="wide">Adicionar conta</span>
           </button>
         )}
+        </section>
 
-        <h2 className="wide">Lives</h2>
-        {(["twitch", "kick"] as const).map((platform) => {
-          const farm = lives[platform]
-          const now = farm.now.map((name) => farm.channels.find((one) => one.name === name)).filter((one) => one !== undefined)
-          const watching = now.filter((one) => one.watching).length
-          return (
-            <Fragment key={platform}>
-            <button className="row" aria-current={page === platform} title={`${TITLES[platform]}: ${farm.partners.live} de ${farm.partners.total} streamers do PokeIdle online, assistindo a ${watching}${farm.today.points ? `, +${points(farm.today.points)} pontos hoje` : ""}`} onClick={() => go(platform)}>
-              <span className="lead"><Icon name={platform} />{(farm.problem || watching > 0) && <i className={`sign corner ${farm.problem ? "error" : "open"}`} />}</span>
-              <span className="wide name">{TITLES[platform]}</span>
-              <span className="wide size">{farm.problem ? "Precisa de você" : farm.partners.total ? `${farm.partners.live} online` : ""}</span>
-            </button>
-            {now.length > 0 && (
-              <ul className="wide farmed" aria-label={`Farmando na ${TITLES[platform]}`}>
-                {now.map((one) => (
-                  <li key={one.name}>
-                    <button title={one.watching ? `Farmando ${one.title}` : `Abrindo ${one.title}`} onClick={() => go(platform)}>
-                      <Face one={one} bare />
-                      <span className="name">{one.title}</span>
-                      <span>{one.watching ? `+${points(one.gained)}` : "abrindo"}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            </Fragment>
-          )
-        })}
-        <button className="row" role="switch" aria-checked={farming} title={farming ? "Desligar o farm das lives" : "Ligar o farm das lives"} onClick={() => void run(window.deck.farm(!farming))}>
-          <span className="lead"><Icon name={farming ? "play" : "pause"} /></span>
-          <span className="wide name">Farm</span>
-          <i className="switch wide" />
-        </button>
+        {farmed.length > 0 && (
+          <section>
+            <h2 className="wide">Farmando agora</h2>
+            <ul className="farmed" aria-label="Farmando agora">
+              {farmed.map(({ platform, one }) => (
+                <li key={platform + one.name}>
+                  <button className="row" title={`${one.watching ? "Farmando" : "Abrindo"} ${one.title} na ${TITLES[platform]}`} onClick={() => go("farm")}>
+                    <span className="lead"><Face one={one} bare /></span>
+                    <span className="wide name">{one.title}</span>
+                    <span className="wide site-mark"><Icon name={platform} /></span>
+                    <span className="wide size">{one.watching ? `+${points(one.gained)}` : "..."}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </div>
       <footer>
         {state.update.next && <UpdateRow update={state.update} run={run} />}

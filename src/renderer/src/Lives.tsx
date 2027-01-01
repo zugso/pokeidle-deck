@@ -122,18 +122,53 @@ function Tile({ one, platform, next, memory, run }: { one: Channel; platform: Pl
   )
 }
 
-export function LivesPage({ state, usage, run, platform }: { state: State; usage: Usage; run: Run; platform: Platform }) {
+/** A tela Farm: um resumo, a chave de ligar, e cada site no seu lado. */
+export function FarmPage({ state, usage, run }: { state: State; usage: Usage; run: Run }) {
   const title = useRef<HTMLHeadingElement>(null)
+  useEffect(() => title.current?.focus(), [])
+  const { lives } = state
+  if (lives.shown) return <Shown state={state} run={run} platform={lives.shown.platform} name={lives.shown.name} />
+
+  const both = [lives.twitch, lives.kick]
+  const sum = (count: (farm: Farm) => number) => both.reduce((all, farm) => all + count(farm), 0)
+  const on = !lives.paused && both.some((farm) => farm.signed)
+  const now = sum((farm) => farm.now.length)
+  const online = sum((farm) => farm.channels.filter((one) => one.live).length)
+  const today = sum((farm) => farm.today.points)
+  return (
+    <main className="page lives">
+      <div>
+        <header>
+          <h1 ref={title} tabIndex={-1}>Farm</h1>
+          <p>{[on && now ? `Farmando ${now} de ${online} streamers online.` : online === 1 ? "1 streamer online." : `${online || "Nenhum"} streamer${online > 1 ? "s" : ""} online.`, today ? `${points(today)} pontos hoje.` : ""].filter(Boolean).join(" ")}</p>
+          <label className="master">
+            {on ? "Ligado" : "Desligado"}
+            <input type="checkbox" role="switch" aria-label="Farm" checked={on} onChange={() => void run(window.deck.farm(!on))} />
+          </label>
+        </header>
+        <div className="sites">
+          <Site state={state} usage={usage} run={run} platform="twitch" />
+          <Site state={state} usage={usage} run={run} platform="kick" />
+        </div>
+        <footer>
+          <small>Assistir a lives de forma automática pode contrariar as regras da Twitch e da Kick.</small>
+        </footer>
+      </div>
+    </main>
+  )
+}
+
+/** Um site inteiro: a conta, quem está na vez, a fila, os pontos e os canais. */
+function Site({ state, usage, run, platform }: { state: State; usage: Usage; run: Run; platform: Platform }) {
   const [text, setText] = useState("")
   const [dragged, setDragged] = useState<string | null>(null)
   const [over, setOver] = useState<string | null>(null)
-  const [open, setOpen] = useState(true)
-  useEffect(() => title.current?.focus(), [platform])
+  /** Um site embaixo do outro: a lista comprida do primeiro esconderia o segundo. */
+  const [open, setOpen] = useState(() => matchMedia("(min-width: 1280px)").matches)
 
   const { lives } = state
   const farm: Farm = lives[platform]
   const name = TITLES[platform]
-  if (lives.shown?.platform === platform) return <Shown state={state} run={run} platform={platform} name={lives.shown.name} />
 
   const place = (one: string | null) => farm.channels.findIndex((channel) => channel.name === one)
   const stop = () => (setDragged(null), setOver(null))
@@ -166,15 +201,15 @@ export function LivesPage({ state, usage, run, platform }: { state: State; usage
   const about = (one: Channel) => [describeChannel(one, { ...farm, paused: lives.paused }), one.viewers ? `${points(one.viewers)} assistindo` : "", one.partner === "waiting" ? "ainda sem bônus no PokeIdle" : ""].filter(Boolean).join(", ")
 
   return (
-    <main className="page lives">
-      <div>
-        <header>
-          <h1 ref={title} tabIndex={-1}>{name}</h1>
+    <section className="site" id={`farm-${platform}`} aria-label={name}>
+        <header className="site-head">
+          <h2><Icon name={platform} />{name}</h2>
+          {farm.partners.total > 0 && <span>{farm.partners.live} de {farm.partners.total} streamers do PokeIdle online</span>}
           {farm.signed ? (
             <span className="account-state">
               <i className="sign open" />
-              Conta conectada
-              <button onClick={() => void run(window.deck.signOut(platform))}>Sair da conta</button>
+              Conectada
+              <button onClick={() => void run(window.deck.signOut(platform))}>Sair</button>
             </span>
           ) : (
             <button className="paper" onClick={() => void run(window.deck.signIn(platform))}>Entrar na {name}</button>
@@ -188,11 +223,9 @@ export function LivesPage({ state, usage, run, platform }: { state: State; usage
           </p>
         )}
 
-        <div className="split">
-        <div>
-        <section className="farming" aria-label="Farmando agora">
+        <div className="farming">
           <header>
-            <h2>{now.length ? `Farmando ${now.length} de ${online} online` : "Farmando agora"}</h2>
+            <h3>{now.length ? `Farmando ${now.length} de ${online}` : "Farmando agora"}</h3>
             <span>Lives ao mesmo tempo</span>
             <div className="sizes" role="group" aria-label="Lives ao mesmo tempo" title="Sem som e na menor qualidade. Cada uma ocupa cerca de 500 MB.">
               {[0, 1, 2, 3, 4].map((one) => <button key={one} aria-pressed={farm.most === one} title={one ? `Assistir a até ${one}` : `Não assistir na ${name}`} onClick={() => void run(window.deck.setMost(platform, one))}>{one || "Nenhuma"}</button>)}
@@ -210,11 +243,11 @@ export function LivesPage({ state, usage, run, platform }: { state: State; usage
               {free > 0 && !farm.problem && <p className="vacant">{free === 1 ? "1 vaga livre." : `${free} vagas livres.`} {now.length ? "O próximo que ficar online entra sozinho." : "Ninguém da lista está online. O farm começa sozinho quando alguém entrar."}</p>}
             </div>
           )}
-        </section>
+        </div>
 
         {queue.length > 0 && (
-          <section>
-            <h2>Próximos da fila<span>{on ? "Quando uma live acaba, entra o número 1" : ""}</span></h2>
+          <div className="part">
+            <h3>Próximos da fila<span>{on ? "Quando uma live acaba, entra o número 1" : ""}</span></h3>
             <ol className="channels queue">
               {queue.map((one, index) => (
                 <li
@@ -249,18 +282,14 @@ export function LivesPage({ state, usage, run, platform }: { state: State; usage
                 </li>
               ))}
             </ol>
-          </section>
+          </div>
         )}
 
-        </div>
-        <div>
         <History platform={platform} change={farm.today.points} titles={new Map(farm.channels.map((one) => [one.name, one.title]))} />
         {platform === "kick" && known && lives.exchangeable && <Exchanger exchange={lives.exchange} hours={lives.hours} run={run} />}
-        </div>
-        </div>
 
-        <section className="everyone">
-          <h2>Todos os canais{farm.partners.total > 0 && <span>{farm.partners.live} de {farm.partners.total} streamers do PokeIdle online</span>}</h2>
+        <div className="part everyone">
+          <h3>Todos os canais</h3>
           <form
             className="adding"
             onSubmit={(event) => {
@@ -301,12 +330,8 @@ export function LivesPage({ state, usage, run, platform }: { state: State; usage
               )}
             </>
           )}
-        </section>
-        <footer>
-          {!farm.partners.synced && farm.partners.total > 0 && <small>A lista veio com o app. Para conferir se mudou, abra uma conta e clique em {name} no jogo.</small>}
-          <small>Assistir a lives de forma automática pode contrariar as regras da {name}.</small>
-        </footer>
-      </div>
-    </main>
+          {!farm.partners.synced && farm.partners.total > 0 && <small className="from">A lista veio com o app. Para conferir se mudou, abra uma conta e clique em {name} no jogo.</small>}
+        </div>
+    </section>
   )
 }

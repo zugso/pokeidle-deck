@@ -70,6 +70,16 @@ export class History {
     this.#dirty = true
   }
 
+  /** Fica só com estas contas. Uma conta removida não deixa rastro no Dashboard. */
+  only(ids: string[]) {
+    const gone = (lane: string) => lane.startsWith("account:") && !ids.includes(lane.slice(8))
+    if (![...this.#spans, ...this.#events].some((one) => gone(one.lane))) return
+    this.#spans = this.#spans.filter((one) => !gone(one.lane))
+    this.#events = this.#events.filter((one) => !gone(one.lane))
+    for (const lane of Object.keys(this.#names)) if (gone(lane)) delete this.#names[lane]
+    this.#dirty = true
+  }
+
   day(back: number, now: number): Omit<Day, "gains"> {
     const [start, end] = [midnight(now, back), midnight(now, back - 1)]
     const lanes = new Map<string, Lane>()

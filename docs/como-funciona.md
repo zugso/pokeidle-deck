@@ -44,7 +44,7 @@ Cada conta e cada site de live tem a própria partição do Electron, com login 
 - **Os streamers do PokeIdle** ficam guardados depois de lidos uma vez. Até lá, vale a lista que vem com o app, em `official.ts`. Quem sai da lista do jogo sai das listas do app, menos os canais que a pessoa pôs. Um streamer que ela tirou não volta sozinho.
 - **A fila.** Quem está sendo farmado fica até sair do ar, falhar 3 vezes ou a pessoa passar a vez. Uma live que começa depois espera na fila, na ordem da lista.
 - **A imagem de cada live** é um quadro do vídeo que o app está tocando, tirado a cada 45 segundos.
-- **O farm** só conta como ligado com uma conta vinculada. Desligado, o app ainda consulta quem está ao vivo, para a contagem da lateral.
+- **O farm** só conta como ligado com uma conta vinculada. Desligado, o app ainda consulta quem está ao vivo, para a contagem das telas.
 - **Um ganho de pontos** é o aumento do saldo entre duas leituras da mesma página. O primeiro saldo e uma queda precisam se repetir, para um "0" passageiro não virar ganho. Se uma raid leva a página a outro canal, nada dali conta.
 - **Um canal que falha 3 vezes** descansa 15 minutos. Falta de internet não conta como falha.
 - **A atualização** é procurada a cada 2 minutos e quando a pessoa olha para a janela. O app só abre um arquivo com o tamanho e o SHA-256 publicados, e só depois de um clique.

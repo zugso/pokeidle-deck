@@ -59,6 +59,18 @@ describe("histórico", () => {
     expect(later.day(1, at(9, 0, 2)).events.at(-1)).toMatchObject({ ended: at(17, 20) })
     expect(later.day(1, at(9, 0, 2)).events.at(-1)?.back).toBeUndefined()
   })
+  it("uma conta removida não deixa rastro, e o resto fica", () => {
+    const past = new History(undefined, () => {})
+    const now = new Date(2027, 0, 5, 12).getTime()
+    past.touch("account:a", "", "Ana", now)
+    past.touch("account:b", "", "Conta 2", now)
+    past.touch("twitch", "lia", "", now)
+    past.fell("account:b", "Conta 2", "crash", now)
+    past.only(["a"])
+    const day = past.day(0, now)
+    expect(day.lanes.map((one) => one.key)).toEqual(["account:a", "twitch"])
+    expect(day.events).toEqual([])
+  })
   it("só o tempo rodando não grava a cada minuto", () => {
     let saves = 0
     const past = new History(undefined, () => saves++)

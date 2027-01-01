@@ -63,9 +63,9 @@ Get-FileHash .\zugso-deck-*.exe
 
 ![Tela da Kick com o histórico de pontos e os canais ao vivo](docs/imagens/lives.png)
 
-1. Ligue o **Farm** na lateral. Sem conta vinculada, ele pede para você entrar na Twitch ou na Kick, na página do próprio site.
+1. Na lateral, abra **Farm**. Twitch e Kick ficam lado a lado, cada uma com a sua conta, fila, pontos e canais. Ligue a chave no topo: sem conta vinculada, o app pede para você entrar num dos sites.
 2. Os streamers do PokeIdle já vêm nas listas da Twitch e da Kick. Para conferir se a lista mudou, abra uma conta e clique em **Twitch** ou em **Kick** no jogo: o app copia a nova.
-3. Em cada aba, escolha quantas lives tocar ao mesmo tempo, de nenhuma a 4. Cada uma ocupa cerca de 500 MB.
+3. Em cada site, escolha quantas lives tocar ao mesmo tempo, de nenhuma a 4. Cada uma ocupa cerca de 500 MB.
 
 O app assiste a quem estiver ao vivo e mostra a imagem da live, há quanto tempo está nela e quantos pontos ela rendeu. Os outros online ficam numa fila numerada: quando uma live acaba, entra o número 1.
 
