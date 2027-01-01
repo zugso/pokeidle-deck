@@ -11,8 +11,6 @@ import { below, describeChannel, duration, megabytes, points, TITLES } from "./w
 const EXAMPLE = { twitch: "twitch.tv/canal", kick: "kick.com/canal" }
 const BONUS: Record<Bonus, string> = { xp: "+15% de XP", capture: "+15% de captura", shiny: "+15% de chance de shiny" }
 const HOURS = [1, 3, 5, 10, 15, 24]
-/** Com mais canais fora do ar do que isto, eles começam recolhidos. */
-const MANY = 6
 
 /** A página de um canal aberta dentro do app, para a pessoa resgatar o que quiser. */
 function Shown({ state, run, platform, name }: { state: State; run: Run; platform: Platform; name: string }) {
@@ -105,7 +103,10 @@ function Tile({ one, platform, next, memory, run }: { one: Channel; platform: Pl
         {one.watching && one.height && <span>{one.height}p</span>}
       </button>
       <div className="text">
-        <strong className="name">{one.title}</strong>
+        <span className="title">
+          <strong className="name">{one.title}</strong>
+          <small title="Memória desta live">{megabytes(memory)}</small>
+        </span>
         <span className={one.error && !one.watching ? "meta why" : "meta"} title={one.topic ?? undefined}>{one.watching ? (showing(one) || "Farmando pontos") : (one.error ?? "Abrindo a live...")}</span>
         <dl>
           <div><dt>Farmando há</dt><dd>{one.since ? duration(Date.now() - one.since) : "..."}</dd></div>
@@ -115,7 +116,6 @@ function Tile({ one, platform, next, memory, run }: { one: Channel; platform: Pl
         <span className="acts">
           <button onClick={open}>Abrir canal</button>
           <button disabled={!next} title={next ? `Entra ${next.title}, e ${one.title} vai para o fim da fila` : "Ninguém na fila para entrar no lugar"} onClick={() => void run(window.deck.passChannel(platform, one.name))}>Passar a vez</button>
-          <small title="Memória desta live">{megabytes(memory)}</small>
         </span>
       </div>
     </article>
@@ -127,8 +127,7 @@ export function LivesPage({ state, usage, run, platform }: { state: State; usage
   const [text, setText] = useState("")
   const [dragged, setDragged] = useState<string | null>(null)
   const [over, setOver] = useState<string | null>(null)
-  /** `null`: a pessoa ainda não escolheu se quer ver quem está fora do ar. */
-  const [rest, setRest] = useState<boolean | null>(null)
+  const [open, setOpen] = useState(true)
   useEffect(() => title.current?.focus(), [platform])
 
   const { lives } = state
@@ -151,7 +150,6 @@ export function LivesPage({ state, usage, run, platform }: { state: State; usage
   const away = farm.channels.filter((one) => !one.live)
   const online = now.length + waiting.length
   const free = on ? Math.max(0, farm.most - now.length) : 0
-  const open = rest ?? (away.length <= MANY || online === 0)
   const known = farm.channels.some((one) => one.packs?.length)
 
   const remove = (one: Channel) => (
@@ -190,6 +188,8 @@ export function LivesPage({ state, usage, run, platform }: { state: State; usage
           </p>
         )}
 
+        <div className="split">
+        <div>
         <section className="farming" aria-label="Farmando agora">
           <header>
             <h2>{now.length ? `Farmando ${now.length} de ${online} online` : "Farmando agora"}</h2>
@@ -244,7 +244,7 @@ export function LivesPage({ state, usage, run, platform }: { state: State; usage
                   <Goal one={one} exchange={lives.exchangeable ? lives.exchange : undefined} />
                   {balance(one)}
                   <button disabled={!on || !farm.most} title={on ? "Entra agora, no lugar do último que entrou" : "Ligue o farm primeiro"} onClick={() => void run(window.deck.farmNow(platform, one.name))}>Farmar agora</button>
-                  <button onClick={() => void run(window.deck.showChannel(platform, one.name))}>Abrir canal</button>
+                  <button className="bare" aria-label="Abrir canal" title="Abrir canal" onClick={() => void run(window.deck.showChannel(platform, one.name))}><Icon name="eye" /></button>
                   {remove(one)}
                 </li>
               ))}
@@ -252,10 +252,14 @@ export function LivesPage({ state, usage, run, platform }: { state: State; usage
           </section>
         )}
 
+        </div>
+        <div>
         <History platform={platform} change={farm.today.points} titles={new Map(farm.channels.map((one) => [one.name, one.title]))} />
         {platform === "kick" && known && lives.exchangeable && <Exchanger exchange={lives.exchange} hours={lives.hours} run={run} />}
+        </div>
+        </div>
 
-        <section>
+        <section className="everyone">
           <h2>Todos os canais{farm.partners.total > 0 && <span>{farm.partners.live} de {farm.partners.total} streamers do PokeIdle online</span>}</h2>
           <form
             className="adding"
@@ -274,7 +278,7 @@ export function LivesPage({ state, usage, run, platform }: { state: State; usage
           {farm.channels.length === 0 && <p className="hint">Nenhum canal ainda. Adicione um, ou ligue Seguir os streamers do PokeIdle em Ajustes.</p>}
           {away.length > 0 && (
             <>
-              <button className="fold" aria-expanded={open} onClick={() => setRest(!open)}>
+              <button className="fold" aria-expanded={open} onClick={() => setOpen(!open)}>
                 <Icon name="next" />
                 Fora do ar
                 <span>{away.length}</span>
@@ -286,7 +290,7 @@ export function LivesPage({ state, usage, run, platform }: { state: State; usage
                       <Face one={one} />
                       <span className="text">
                         <span className="name">{one.title}</span>
-                        <span className="meta">{about(one)}</span>
+                        {(one.live === null || one.partner === "waiting") && <span className="meta">{one.live === null ? describeChannel(one, { ...farm, paused: lives.paused }) : "Ainda sem bônus no PokeIdle"}</span>}
                         {one.error && one.live === null && <span className="meta why">{one.error}</span>}
                       </span>
                       {balance(one)}
