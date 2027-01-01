@@ -1,8 +1,9 @@
-import { type DragEvent, useState } from "react"
+import { type DragEvent, Fragment, useState } from "react"
 import type { AccountView, State, Usage } from "../../shared/types"
 import type { Update } from "../../shared/updates"
 import type { Naming, Page, Run } from "./App"
 import logo from "./assets/logo.webp"
+import { Face } from "./Face"
 import { Icon } from "./Icon"
 import { NameField } from "./Name"
 import { below, describe, megabytes, points, TITLES } from "./words"
@@ -123,13 +124,29 @@ export function Sidebar({ state, usage, run, naming, setNaming, rename, add, sho
         <h2 className="wide">Lives</h2>
         {(["twitch", "kick"] as const).map((platform) => {
           const farm = lives[platform]
-          const watching = farm.channels.filter((one) => one.watching).length
+          const now = farm.now.map((name) => farm.channels.find((one) => one.name === name)).filter((one) => one !== undefined)
+          const watching = now.filter((one) => one.watching).length
           return (
-            <button key={platform} className="row" aria-current={page === platform} title={`${TITLES[platform]}: ${farm.partners.live} de ${farm.partners.total} streamers do PokeIdle online, assistindo a ${watching}${farm.today.points ? `, +${points(farm.today.points)} pontos hoje` : ""}`} onClick={() => go(platform)}>
+            <Fragment key={platform}>
+            <button className="row" aria-current={page === platform} title={`${TITLES[platform]}: ${farm.partners.live} de ${farm.partners.total} streamers do PokeIdle online, assistindo a ${watching}${farm.today.points ? `, +${points(farm.today.points)} pontos hoje` : ""}`} onClick={() => go(platform)}>
               <span className="lead"><Icon name={platform} />{(farm.problem || watching > 0) && <i className={`sign corner ${farm.problem ? "error" : "open"}`} />}</span>
               <span className="wide name">{TITLES[platform]}</span>
               <span className="wide size">{farm.problem ? "Precisa de você" : farm.partners.total ? `${farm.partners.live} online` : ""}</span>
             </button>
+            {now.length > 0 && (
+              <ul className="wide farmed" aria-label={`Farmando na ${TITLES[platform]}`}>
+                {now.map((one) => (
+                  <li key={one.name}>
+                    <button title={one.watching ? `Farmando ${one.title}` : `Abrindo ${one.title}`} onClick={() => go(platform)}>
+                      <Face one={one} bare />
+                      <span className="name">{one.title}</span>
+                      <span>{one.watching ? `+${points(one.gained)}` : "abrindo"}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            </Fragment>
           )
         })}
         <button className="row" role="switch" aria-checked={farming} title={farming ? "Desligar o farm das lives" : "Ligar o farm das lives"} onClick={() => void run(window.deck.farm(!farming))}>

@@ -4,8 +4,9 @@ import type { Bonus, Channel, Exchange, Farm, Platform, State, Usage } from "../
 import type { Run } from "./App"
 import { useSize } from "./Cells"
 import { History } from "./History"
+import { Face } from "./Face"
 import { Icon } from "./Icon"
-import { below, describeChannel, megabytes, points, TITLES } from "./words"
+import { below, describeChannel, duration, megabytes, points, TITLES } from "./words"
 
 const EXAMPLE = { twitch: "twitch.tv/canal", kick: "kick.com/canal" }
 const BONUS: Record<Bonus, string> = { xp: "+15% de XP", capture: "+15% de captura", shiny: "+15% de chance de shiny" }
@@ -91,14 +92,33 @@ function Goal({ one, exchange }: { one: Channel; exchange: Exchange | undefined 
   )
 }
 
-const Face = ({ one }: { one: Channel }) => {
-  const [broken, setBroken] = useState(false)
+/** "7.388 assistindo. Título da live", com o que o site contar. */
+const showing = (one: Channel) => [one.viewers ? `${points(one.viewers)} assistindo` : "", one.topic ?? ""].filter(Boolean).join(". ")
+
+/** Quem está sendo farmado: o que a live mostra, há quanto tempo e quanto já rendeu. */
+function Tile({ one, platform, next, memory, run }: { one: Channel; platform: Platform; next: Channel | undefined; memory: number | undefined; run: Run }) {
+  const open = () => void run(window.deck.showChannel(platform, one.name))
   return (
-    <span className={`face${one.live ? " live" : ""}`} aria-hidden="true">
-      {one.photo && !broken ? <img src={one.photo} alt="" draggable={false} onError={() => setBroken(true)} /> : one.title[0]?.toUpperCase()}
-      {one.watching && <i className="sign open" />}
-      {one.error && one.live && !one.watching && <i className="sign error" />}
-    </span>
+    <article className="tile" aria-label={one.title}>
+      <button className="shot" title="Abrir canal" aria-label={`Ver a live de ${one.title}`} onClick={open}>
+        {one.frame ? <img src={one.frame} alt="" draggable={false} /> : <Face one={one} />}
+        {one.watching && one.height && <span>{one.height}p</span>}
+      </button>
+      <div className="text">
+        <strong className="name">{one.title}</strong>
+        <span className={one.error && !one.watching ? "meta why" : "meta"} title={one.topic ?? undefined}>{one.watching ? (showing(one) || "Farmando pontos") : (one.error ?? "Abrindo a live...")}</span>
+        <dl>
+          <div><dt>Farmando há</dt><dd>{one.since ? duration(Date.now() - one.since) : "..."}</dd></div>
+          <div><dt>Nesta live</dt><dd>+{points(one.gained)}</dd></div>
+          <div><dt>Saldo</dt><dd>{one.points === null ? "..." : points(one.points)}</dd></div>
+        </dl>
+        <span className="acts">
+          <button onClick={open}>Abrir canal</button>
+          <button disabled={!next} title={next ? `Entra ${next.title}, e ${one.title} vai para o fim da fila` : "Ninguém na fila para entrar no lugar"} onClick={() => void run(window.deck.passChannel(platform, one.name))}>Passar a vez</button>
+          <small title="Memória desta live">{megabytes(memory)}</small>
+        </span>
+      </div>
+    </article>
   )
 }
 
@@ -123,46 +143,29 @@ export function LivesPage({ state, usage, run, platform }: { state: State; usage
     if (dragged) void run(window.deck.placeChannel(platform, dragged, place(to)))
     stop()
   }
-  const here = farm.channels.filter((one) => one.live !== false)
-  const away = farm.channels.filter((one) => one.live === false)
-  const open = rest ?? away.length <= MANY
+  const on = farm.signed && !lives.paused
+  const now = farm.now.map((one) => farm.channels.find((channel) => channel.name === one)).filter((one) => one !== undefined)
+  const waiting = farm.channels.filter((one) => one.live && !farm.now.includes(one.name))
+  /** Quem descansa de uma falha não está na vez. */
+  const queue = [...waiting.filter((one) => !one.resting), ...waiting.filter((one) => one.resting)]
+  const away = farm.channels.filter((one) => !one.live)
+  const online = now.length + waiting.length
+  const free = on ? Math.max(0, farm.most - now.length) : 0
+  const open = rest ?? (away.length <= MANY || online === 0)
   const known = farm.channels.some((one) => one.packs?.length)
 
-  const row = (one: Channel) => (
-    <li
-      key={one.name}
-      className={`${dragged === one.name ? "dragged" : ""}${dragged && over === one.name && dragged !== one.name ? (place(dragged) < place(one.name) ? " after" : " before") : ""}`}
-      draggable
-      title="Arraste para mudar a prioridade"
-      onDragStart={(event) => {
-        event.dataTransfer.effectAllowed = "move"
-        setDragged(one.name)
-      }}
-      onDragEnd={stop}
-      onDragOver={(event) => {
-        if (!dragged) return
-        event.preventDefault()
-        setOver(one.name)
-      }}
-      onDrop={(event) => drop(event, one.name)}
-    >
-      <Face one={one} />
-      <span className="text">
-        <span className="name">{one.title}</span>
-        <span className="meta">{describeChannel(one, { ...farm, paused: lives.paused })}{one.watching ? `${one.height ? ` em ${one.height}p` : ""}${usage.lives[`${platform}:${one.name}`] ? `, ${megabytes(usage.lives[`${platform}:${one.name}`])}` : ""}` : ""}{one.partner === "waiting" ? ", ainda sem bônus no PokeIdle" : ""}</span>
-        {one.error && one.live !== false && !one.watching && <span className="meta why">{one.error}</span>}
-      </span>
-      <Goal one={one} exchange={lives.exchangeable ? lives.exchange : undefined} />
-      <span className="figure" title={one.readAt ? `Saldo lido: ${new Date(one.readAt).toLocaleString("pt-BR", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })}` : undefined}>
-        <span>{one.points === null ? "" : points(one.points)}</span>
-        <small>{one.today ? `+${points(one.today)} hoje` : ""}</small>
-      </span>
-      <button onClick={() => void run(window.deck.showChannel(platform, one.name))}>Abrir canal</button>
-      <button className="bare" aria-label={`Remover ${one.name}`} title="Remover da lista" onClick={() => void run(window.deck.removeChannel(platform, one.name))}>
-        <Icon name="close" />
-      </button>
-    </li>
+  const remove = (one: Channel) => (
+    <button className="bare" aria-label={`Remover ${one.name}`} title="Remover da lista" onClick={() => void run(window.deck.removeChannel(platform, one.name))}>
+      <Icon name="close" />
+    </button>
   )
+  const balance = (one: Channel) => (
+    <span className="figure" title={one.readAt ? `Saldo lido: ${new Date(one.readAt).toLocaleString("pt-BR", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })}` : undefined}>
+      <span>{one.points === null ? "" : points(one.points)}</span>
+      <small>{one.today ? `+${points(one.today)} hoje` : ""}</small>
+    </span>
+  )
+  const about = (one: Channel) => [describeChannel(one, { ...farm, paused: lives.paused }), one.viewers ? `${points(one.viewers)} assistindo` : "", one.partner === "waiting" ? "ainda sem bônus no PokeIdle" : ""].filter(Boolean).join(", ")
 
   return (
     <main className="page lives">
@@ -186,26 +189,74 @@ export function LivesPage({ state, usage, run, platform }: { state: State; usage
             {/Entre de novo/.test(farm.problem) && <button onClick={() => void run(window.deck.signIn(platform))}>Entrar de novo</button>}
           </p>
         )}
-        {lives.paused && farm.signed && (
-          <p className="strip">
-            O farm está desligado.
-            <button onClick={() => void run(window.deck.farm(true))}>Ligar</button>
-          </p>
-        )}
 
-        <div className="together">
-          <span>Lives ao mesmo tempo</span>
-          <div className="sizes" role="group" aria-label="Lives ao mesmo tempo">
-            {[0, 1, 2, 3, 4].map((one) => <button key={one} aria-pressed={farm.most === one} title={one ? `Assistir a até ${one}` : `Não assistir na ${name}`} onClick={() => void run(window.deck.setMost(platform, one))}>{one || "Nenhuma"}</button>)}
-          </div>
-          <small>Sem som e na menor qualidade. Cada uma ocupa cerca de 500 MB.</small>
-        </div>
+        <section className="farming" aria-label="Farmando agora">
+          <header>
+            <h2>{now.length ? `Farmando ${now.length} de ${online} online` : "Farmando agora"}</h2>
+            <span>Lives ao mesmo tempo</span>
+            <div className="sizes" role="group" aria-label="Lives ao mesmo tempo" title="Sem som e na menor qualidade. Cada uma ocupa cerca de 500 MB.">
+              {[0, 1, 2, 3, 4].map((one) => <button key={one} aria-pressed={farm.most === one} title={one ? `Assistir a até ${one}` : `Não assistir na ${name}`} onClick={() => void run(window.deck.setMost(platform, one))}>{one || "Nenhuma"}</button>)}
+            </div>
+          </header>
+          {!farm.signed ? (
+            <p className="vacant">Entre na sua conta da {name} para juntar pontos.{online > 0 && ` ${online === 1 ? "Há 1 streamer online" : `Há ${online} streamers online`} agora.`}</p>
+          ) : lives.paused ? (
+            <p className="vacant">O farm está desligado.<button onClick={() => void run(window.deck.farm(true))}>Ligar</button></p>
+          ) : farm.most === 0 ? (
+            <p className="vacant">Nenhuma live da {name} foi liberada. Escolha de 1 a 4 acima.</p>
+          ) : (
+            <div className={now.length + Math.min(free, 1) > 1 ? "tiles" : "tiles single"}>
+              {now.map((one) => <Tile key={one.name} one={one} platform={platform} next={queue.find((next) => !next.resting)} memory={usage.lives[`${platform}:${one.name}`]} run={run} />)}
+              {free > 0 && !farm.problem && <p className="vacant">{free === 1 ? "1 vaga livre." : `${free} vagas livres.`} {now.length ? "O próximo que ficar online entra sozinho." : "Ninguém da lista está online. O farm começa sozinho quando alguém entrar."}</p>}
+            </div>
+          )}
+        </section>
+
+        {queue.length > 0 && (
+          <section>
+            <h2>Próximos da fila<span>{on ? "Quando uma live acaba, entra o número 1" : ""}</span></h2>
+            <ol className="channels queue">
+              {queue.map((one, index) => (
+                <li
+                  key={one.name}
+                  className={`${dragged === one.name ? "dragged" : ""}${dragged && over === one.name && dragged !== one.name ? (place(dragged) < place(one.name) ? " after" : " before") : ""}`}
+                  draggable
+                  title="Arraste para mudar a ordem"
+                  onDragStart={(event) => {
+                    event.dataTransfer.effectAllowed = "move"
+                    setDragged(one.name)
+                  }}
+                  onDragEnd={stop}
+                  onDragOver={(event) => {
+                    if (!dragged) return
+                    event.preventDefault()
+                    setOver(one.name)
+                  }}
+                  onDrop={(event) => drop(event, one.name)}
+                >
+                  <b className="turn-number">{one.resting ? "" : index + 1}</b>
+                  <Face one={one} />
+                  <span className="text">
+                    <span className="name">{one.title}</span>
+                    <span className="meta" title={one.topic ?? undefined}>{one.resting || !on ? about(one) : showing(one) || about(one)}</span>
+                    {one.error && <span className="meta why">{one.error}</span>}
+                  </span>
+                  <Goal one={one} exchange={lives.exchangeable ? lives.exchange : undefined} />
+                  {balance(one)}
+                  <button disabled={!on || !farm.most} title={on ? "Entra agora, no lugar do último que entrou" : "Ligue o farm primeiro"} onClick={() => void run(window.deck.farmNow(platform, one.name))}>Farmar agora</button>
+                  <button onClick={() => void run(window.deck.showChannel(platform, one.name))}>Abrir canal</button>
+                  {remove(one)}
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
 
         <History platform={platform} change={farm.today.points} titles={new Map(farm.channels.map((one) => [one.name, one.title]))} />
         {platform === "kick" && known && lives.exchangeable && <Exchanger exchange={lives.exchange} hours={lives.hours} run={run} />}
 
         <section>
-          <h2>Canais, em ordem de prioridade{farm.partners.total > 0 && <span>{farm.partners.live} de {farm.partners.total} streamers do PokeIdle online</span>}</h2>
+          <h2>Todos os canais{farm.partners.total > 0 && <span>{farm.partners.live} de {farm.partners.total} streamers do PokeIdle online</span>}</h2>
           <form
             className="adding"
             onSubmit={(event) => {
@@ -220,11 +271,7 @@ export function LivesPage({ state, usage, run, platform }: { state: State; usage
             <input value={text} aria-label={`Canal da ${name}`} placeholder={`Nome do canal ou ${EXAMPLE[platform]}. Pode colar vários`} onChange={(event) => setText(event.target.value)} />
             <button type="submit" disabled={!text.trim()}>Adicionar canal</button>
           </form>
-          {!farm.partners.synced && state.settings.syncChannels && (
-            <p className="hint">Para trazer {farm.partners.total ? "a lista completa" : "os streamers do PokeIdle"}, abra uma conta e clique em {name} no jogo, uma vez. O app copia a lista e cuida do resto.</p>
-          )}
-          {farm.channels.length === 0 && <p className="hint">Nenhum canal ainda. O app assiste aos primeiros da lista que estiverem ao vivo e troca sozinho quando uma live acaba.</p>}
-          {here.length > 0 && <ul className="channels">{here.map(row)}</ul>}
+          {farm.channels.length === 0 && <p className="hint">Nenhum canal ainda. Adicione um, ou ligue Seguir os streamers do PokeIdle em Ajustes.</p>}
           {away.length > 0 && (
             <>
               <button className="fold" aria-expanded={open} onClick={() => setRest(!open)}>
@@ -232,11 +279,27 @@ export function LivesPage({ state, usage, run, platform }: { state: State; usage
                 Fora do ar
                 <span>{away.length}</span>
               </button>
-              {open && <ul className="channels">{away.map(row)}</ul>}
+              {open && (
+                <ul className="channels away">
+                  {away.map((one) => (
+                    <li key={one.name}>
+                      <Face one={one} />
+                      <span className="text">
+                        <span className="name">{one.title}</span>
+                        <span className="meta">{about(one)}</span>
+                        {one.error && one.live === null && <span className="meta why">{one.error}</span>}
+                      </span>
+                      {balance(one)}
+                      {remove(one)}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </>
           )}
         </section>
         <footer>
+          {!farm.partners.synced && farm.partners.total > 0 && <small>A lista veio com o app. Para conferir se mudou, abra uma conta e clique em {name} no jogo.</small>}
           <small>Assistir a lives de forma automática pode contrariar as regras da {name}.</small>
         </footer>
       </div>

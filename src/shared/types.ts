@@ -36,6 +36,13 @@ export type Channel = {
   /** `null`: ainda não deu para saber. */
   live: boolean | null
   watching: boolean
+  /** O que a live está mostrando, quando o site conta. */
+  topic: string | null
+  viewers: number | null
+  /** Só de quem está sendo farmado: desde quando, quanto já rendeu e um quadro do vídeo que o app está tocando. */
+  since: number | null
+  gained: number
+  frame: string | null
   points: number | null
   /** Quando o saldo foi lido. */
   readAt: number | null
@@ -45,7 +52,7 @@ export type Channel = {
   error: string | null
   resting: boolean
 }
-export type Farm = { signed: boolean; /** Quantas lives ao mesmo tempo, de 0 a 4. */ most: number; /** Os streamers do PokeIdle, e quantos estão ao vivo. `synced`: a lista veio do jogo. */ partners: { total: number; live: number; synced: boolean }; channels: Channel[]; today: Gain; week: Gain; problem: string | null }
+export type Farm = { signed: boolean; /** Quantas lives ao mesmo tempo, de 0 a 4. */ most: number; /** Os streamers do PokeIdle, e quantos estão ao vivo. `synced`: a lista veio do jogo. */ partners: { total: number; live: number; synced: boolean }; /** Quem está sendo farmado agora. Os outros ao vivo esperam na ordem de `channels`. */ now: string[]; channels: Channel[]; today: Gain; week: Gain; problem: string | null }
 export type Lives = { paused: boolean; /** A troca por bônus ainda está em prova: só aparece nos testes. */ exchangeable: boolean; exchange: Exchange; /** Horas de bônus resgatadas hoje. */ hours: number; twitch: Farm; kick: Farm; shown: { platform: Platform; name: string } | null }
 
 /** O que aparece na camada por cima de tudo: um menu no ponto do clique, ou uma pergunta no meio. */
@@ -98,6 +105,10 @@ export type Bridge = {
   setExchange(change: Partial<Exchange>): Promise<string | null>
   removeChannel(platform: Platform, name: string): Promise<string | null>
   placeChannel(platform: Platform, name: string, to: number): Promise<string | null>
+  /** Fura a fila: entra agora no lugar do último. */
+  farmNow(platform: Platform, name: string): Promise<string | null>
+  /** Dá a vez ao próximo da fila. */
+  passChannel(platform: Platform, name: string): Promise<string | null>
   /** Mostra a página do canal dentro do app. `null` esconde de novo. */
   showChannel(platform: Platform, name: string | null): Promise<string | null>
   /** Liga ou desliga o farm. Sem nenhuma conta vinculada, pede para vincular antes. */

@@ -60,6 +60,8 @@ export function History({ platform, change, titles }: { platform: Platform; chan
           {RANGES.map((one) => <button key={one} aria-pressed={range === one} onClick={() => (setRange(one), setPicked(null))}>{one} dias</button>)}
         </div>
       </header>
+      {/* Sem nenhum ponto, um gráfico vazio só ocuparia a tela. */}
+      {total > 0 && (
       <div className="plot" role="img" tabIndex={0} aria-label={`Pontos por dia, últimos ${range} dias. Use as setas para ver cada dia.`} onKeyDown={move} onBlur={() => setPicked(null)} onMouseLeave={() => setPicked(null)}>
         {[1, 0.5].map((part) => <i key={part} className="line" style={{ bottom: `${part * 100}%` }}><span>{points(top * part)}</span></i>)}
         <div className={`bars of${range}`}>
@@ -71,6 +73,7 @@ export function History({ platform, change, titles }: { platform: Platform; chan
           ))}
         </div>
       </div>
+      )}
       {channels.length > 1 && <p className="ranking">Mais renderam: {channels.slice(0, 5).map((one, index) => <span key={one.name}>{index > 0 && ", "}<strong>{named(one.name)}</strong> {points(one.points)}</span>)}</p>}
       <table className="hidden">
         <caption>Pontos por dia</caption>

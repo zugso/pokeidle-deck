@@ -41,7 +41,9 @@ Cada conta e cada site de live tem a própria partição do Electron, com login 
 - **As fotos das contas** são tiradas numa janela que existe só naquele instante, fora dos monitores. O navegador não tem imagem de uma página que nunca apareceu inteira.
 - **Sair pergunta antes** quando o jogo avisa que há uma entrada paga em uso.
 - **Quem está ao vivo** vem de uma consulta pública, sem login. Na Twitch, a miniatura só existe para quem está ao vivo. Na Kick, é a página pública do canal.
-- **Os streamers do PokeIdle** ficam guardados depois de lidos uma vez. Até lá, a Kick usa os canais conferidos em `official.ts`. Quem sai da lista do jogo sai das listas do app, menos os canais que a pessoa pôs. Um streamer que ela tirou não volta sozinho.
+- **Os streamers do PokeIdle** ficam guardados depois de lidos uma vez. Até lá, vale a lista que vem com o app, em `official.ts`. Quem sai da lista do jogo sai das listas do app, menos os canais que a pessoa pôs. Um streamer que ela tirou não volta sozinho.
+- **A fila.** Quem está sendo farmado fica até sair do ar, falhar 3 vezes ou a pessoa passar a vez. Uma live que começa depois espera na fila, na ordem da lista.
+- **A imagem de cada live** é um quadro do vídeo que o app está tocando, tirado a cada 45 segundos.
 - **O farm** só conta como ligado com uma conta vinculada. Desligado, o app ainda consulta quem está ao vivo, para a contagem da lateral.
 - **Um ganho de pontos** é o aumento do saldo entre duas leituras da mesma página. O primeiro saldo e uma queda precisam se repetir, para um "0" passageiro não virar ganho. Se uma raid leva a página a outro canal, nada dali conta.
 - **Um canal que falha 3 vezes** descansa 15 minutos. Falta de internet não conta como falha.

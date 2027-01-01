@@ -436,7 +436,7 @@ const tests = {
     const farm = async (platform = "twitch") => (await deck.state()).lives[platform]
     const watching = async (platform) => (await farm(platform)).channels.filter((one) => one.watching).map((one) => one.name).join()
     const windows = () => deck.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)
-    const row = (name) => ui.locator(".channels li").filter({ has: ui.getByText(new RegExp(`^${name}$`, "i")) })
+    const row = (name) => ui.locator(".tile, .channels li").filter({ has: ui.getByText(new RegExp(`^${name}$`, "i")) })
     const inside = () => deck.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].contentView.children.filter((one) => one.webContents && /(twitch|kick)\/\w/.test(one.webContents.getURL())).length)
     const add = async (...names) => {
       for (const name of names) {
@@ -463,7 +463,11 @@ const tests = {
     assert.equal(await inside(), 0, "as lives ficam fora da janela")
     await until("pontos, baús e tempo", async () => { const { today } = await farm(); return today.points >= 120 && today.chests === 2 && today.watched > 1000 })
     await until("a menor qualidade", async () => (await farm()).channels.filter((one) => one.watching).every((one) => one.height === 160))
-    await until("a memória de cada live", () => ui.evaluate(() => [...document.querySelectorAll(".channels .meta")].filter((one) => /^Assistindo em 160p, [\d.]+ MB$/.test(one.textContent)).length === 2))
+    // Cada live farmada mostra a imagem do vídeo, a qualidade, a memória e quanto rendeu.
+    await until("os quadros das lives", () => ui.evaluate(() => [...document.querySelectorAll(".tile")].filter((one) => one.querySelector(".shot img")?.naturalWidth === 320 && /160p/.test(one.textContent) && /Farmando há\d+ min/.test(one.textContent) && /Nesta live\+[1-9]/.test(one.textContent) && /[\d.]+ MB/.test(one.textContent)).length === 2))
+    const queue = () => ui.evaluate(() => [...document.querySelectorAll(".queue li")].map((one) => `${one.querySelector(".turn-number").textContent}:${one.querySelector(".name").textContent.toLowerCase()}`).join())
+    assert.equal(await queue(), "1:duda")
+    assert.deepEqual(await ui.evaluate(() => [...document.querySelectorAll(".farmed .name")].map((one) => one.textContent.toLowerCase())), ["bia", "caio"], "a lateral diz quem está sendo farmado")
 
     // Menos lives ao mesmo tempo, nenhuma, e de volta às duas.
     await ui.getByRole("button", { name: "1", exact: true }).click()
@@ -481,20 +485,30 @@ const tests = {
     await ui.keyboard.press("ArrowLeft")
     await ui.locator(".history header").filter({ hasText: "0 pontos" }).waitFor()
 
-    // Um sai do ar e entra o próximo. Um mais importante entra ao vivo e toma o lugar.
+    // Um sai do ar e entra o próximo. Quem entra ao vivo depois espera na fila, e a pessoa pode furar a fila.
     box.live.delete("twitch:bia")
     await until("o próximo", async () => (await watching()) === "caio,duda")
     box.live.add("twitch:ana")
-    await until("o mais importante", async () => (await watching()) === "ana,caio")
-    await row("duda").dragTo(row("ana"))
-    await until("a ordem nova", async () => (await watching()) === "duda,ana")
+    await until("a fila", async () => (await queue()) === "1:ana")
+    assert.equal(await watching(), "caio,duda")
+    await row("ana").getByRole("button", { name: "Farmar agora" }).click()
+    await until("furar a fila", async () => (await watching()) === "ana,caio")
+    box.live.add("twitch:bia")
+    await until("dois na fila", async () => (await queue()) === "1:bia,2:duda")
+    await row("duda").dragTo(row("bia"))
+    await until("a ordem nova", async () => (await queue()) === "1:duda,2:bia")
+    assert.equal(await watching(), "ana,caio", "arrastar na fila não troca quem está na vez")
+    await row("caio").getByRole("button", { name: "Passar a vez" }).click()
+    await until("o próximo entra", async () => (await watching()) === "ana,duda" && (await queue()) === "1:bia,2:caio")
+    box.live.delete("twitch:bia")
+    await until("sair da fila", async () => (await queue()) === "1:caio")
 
     // Abrir o canal mostra a mesma página, e voltar a esconde sem parar o farm.
     await row("duda").getByRole("button", { name: "Abrir canal" }).click()
     await until("a página na janela", async () => (await inside()) === 1)
     await ui.getByRole("button", { name: "Voltar" }).click()
     await until("a página fora da janela", async () => (await inside()) === 0)
-    assert.equal(await watching(), "duda,ana")
+    assert.equal(await watching(), "ana,duda")
 
     // Gastar pontos não desconta do que foi ganho.
     const spend = () => deck.app.evaluate(({ webContents }) => webContents.getAllWebContents().find((one) => one.getURL().endsWith("/duda")).mainFrame.executeJavaScript("points = 5"))
@@ -556,7 +570,7 @@ const tests = {
     assert.equal((await farm()).signed, true)
     assert.deepEqual((await deck.state()).lives.exchange, { on: false, kind: "shiny", keep: 1500, hours: 10 })
     await ui.getByRole("switch", { name: "Farm", exact: true }).click()
-    await until("retomar", async () => (await watching()) === "duda,ana")
+    await until("retomar", async () => (await watching()) === "ana,duda")
 
     // Verificação de humano: o app para e chama a pessoa.
     box.human.add("kick")

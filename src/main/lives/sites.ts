@@ -6,7 +6,7 @@ import type { Answer } from "./look"
 export type Reading = { /** O endereço da página, para saber se ela ainda é a do canal. */ path: string; playing: boolean; time: number; height: number; points: string | null; chest: boolean; signedOut: boolean; human: boolean }
 
 /** O que se sabe de um canal sem login. */
-export type About = { live: boolean; title?: string; photo?: string }
+export type About = { live: boolean; title?: string; photo?: string; /** O nome que a pessoa deu à live, e quantos assistem. */ topic?: string; viewers?: number }
 
 export type Site = {
   title: string
@@ -17,13 +17,15 @@ export type Site = {
   /** Consulta pública, sem login. */
   about(channel: string, look: (url: string) => Promise<Answer>): Promise<About>
   /** Nome e foto, quando não vêm com o resto. Basta uma vez. */
-  profile?(channel: string, look: (url: string) => Promise<Answer>): Promise<Omit<About, "live">>
+  profile?(channel: string, look: (url: string) => Promise<Answer>): Promise<Pick<About, "title" | "photo">>
   /** Os bônus do PokeIdle que o canal dá por pontos. */
   packs?(channel: string, look: (url: string) => Promise<Answer>): Promise<Pack[]>
   /** O canal de um endereço do site. */
   at(path: string): string
   /** `play`: volta a tocar um vídeo parado. Não vale com a pessoa olhando a página. */
   read(play: boolean): string
+  /** Tira um quadro do vídeo. */
+  frame: string
   /** Clica no baú. */
   claim?: string
   /** Guarda a menor qualidade, que vale a partir da próxima carga. Devolve \`true\` se já estava guardada. */
@@ -45,6 +47,15 @@ const reading = (at: { video: string; points: string; chest?: string; signedOut?
     signedOut: ${at.signedOut ? `!!document.querySelector(${JSON.stringify(at.signedOut)})` : "false"},
     human: /^(just a moment|um momento)/i.test(document.title),
   }
+})()`
+
+/** Um quadro pequeno do vídeo que está tocando, para a pessoa ver o que o app assiste. */
+export const frame = (video: string) => `(() => {
+  const video = document.querySelector(${JSON.stringify(video)})
+  if (!video || !video.videoWidth) return null
+  const canvas = Object.assign(document.createElement("canvas"), { width: 320, height: 180 })
+  canvas.getContext("2d").drawImage(video, 0, 0, 320, 180)
+  return canvas.toDataURL("image/jpeg", 0.7)
 })()`
 
 const CHEST = '[data-test-selector="community-points-summary"] .claimable-bonus__icon'
@@ -99,6 +110,7 @@ export function sites(fake?: string): Record<Platform, Site> {
         return { title: tag("title")?.replace(/ - Twitch$/, ""), photo: tag("image") }
       },
       read: reading({ video: "video", points: '[data-test-selector="copo-balance-string"]', chest: CHEST, signedOut: '[data-a-target="login-button"]' }),
+      frame: frame("video"),
       claim: `document.querySelector(${JSON.stringify(CHEST)})?.closest("button")?.click()`,
       lower: LOWER,
     },
@@ -112,8 +124,14 @@ export function sites(fake?: string): Record<Platform, Site> {
         const answer = await look(`${fake ? kick : "https://kick.com/"}api/v2/channels/${channel}`)
         if (answer.status === 404) return { live: false }
         if (answer.status !== 200) throw new Error(`resposta ${answer.status}`)
-        const { livestream, user } = JSON.parse(answer.body) as { livestream?: unknown; user?: { username?: string; profile_pic?: string } }
-        return { live: !!livestream, title: user?.username, photo: user?.profile_pic }
+        const { livestream, user } = JSON.parse(answer.body) as { livestream?: { session_title?: unknown; viewer_count?: unknown } | null; user?: { username?: string; profile_pic?: string } }
+        return {
+          live: !!livestream,
+          title: user?.username,
+          photo: user?.profile_pic,
+          topic: typeof livestream?.session_title === "string" ? livestream.session_title.slice(0, 140) : undefined,
+          viewers: Number.isInteger(livestream?.viewer_count) ? (livestream!.viewer_count as number) : undefined,
+        }
       },
       async packs(channel, look) {
         const answer = await look(`${fake ? kick : "https://kick.com/"}api/v2/channels/${channel}/rewards`)
@@ -122,6 +140,7 @@ export function sites(fake?: string): Record<Platform, Site> {
         return readPacks(JSON.parse(answer.body))
       },
       read: reading({ video: "#video-player", points: '[data-testid="channel-points-value"]', signedOut: '[data-testid="login"]' }),
+      frame: frame("#video-player"),
       prefer: `sessionStorage.getItem("stream_quality") === "160" || (sessionStorage.setItem("stream_quality", "160"), false)`,
     },
   }

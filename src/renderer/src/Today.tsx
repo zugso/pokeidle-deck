@@ -63,6 +63,8 @@ export function Today({ state, usage, run, add, show }: Shared) {
   if (!day) return null
 
   const now = day.now
+  const farmed = (["twitch", "kick"] as const).flatMap((key) => lives[key].now.map((name) => lives[key].channels.find((one) => one.name === name)?.title ?? name))
+  const farming = farmed.length && day.now !== null ? ` Farmando ${new Intl.ListFormat("pt-BR").format([...new Set(farmed)])}.` : ""
   const { title, text } = headline(day, accounts, lives.twitch.problem ?? lives.kick.problem)
   const found = (key: string) => day.lanes.find((lane) => lane.key === key)
   const own: Lane[] = accounts.map((one) => ({ key: `account:${one.id}`, name: one.name, spans: found(`account:${one.id}`)?.spans ?? [] }))
@@ -83,7 +85,7 @@ export function Today({ state, usage, run, add, show }: Shared) {
         <header className="head">
           <div>
             <h1>{title}</h1>
-            <p>{text}</p>
+            <p>{text}{farming}</p>
           </div>
           <div className="date" role="group" aria-label="Dia">
             <button aria-label="Dia anterior" title="Dia anterior" disabled={back >= day.oldest} onClick={() => move(1)}><Icon name="back" /></button>
@@ -134,7 +136,8 @@ export function Today({ state, usage, run, add, show }: Shared) {
                   <div className="track">
                     {levels.flatMap((spans, level) => spans.map((one) => (
                       <i key={`${one.label}${one.from}`} className={site ? "span watched" : "span"} style={{ left: at(one.from), width: wide(one.from, one.to), ...(site ? { top: 5 + level * 24 } : {}) }} title={`${one.label ? `${one.label}, ` : ""}${clock(one.from)} a ${clock(one.to)}`}>
-                        {one.label}
+                        {/* Uma faixa estreita demais mostraria só a primeira letra. */}
+                        {(one.to - one.from) / (day.end - day.start) > 0.03 && one.label}
                       </i>
                     )))}
                     {falls.map((one) => <i key={one.at} className="fall" style={{ left: at(one.at), width: wide(one.at, Math.min(one.back ?? one.ended ?? now ?? one.at, day.end)) }} title={`Queda, ${clock(one.at)}`} />)}

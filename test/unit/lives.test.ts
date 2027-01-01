@@ -23,6 +23,12 @@ describe("fila", () => {
   it("os dois primeiros ao vivo, na ordem da pessoa", () => {
     expect(choose([one("a", false), one("b"), one("c"), one("d")], 100)).toEqual(["b", "c"])
   })
+  it("quem está na vez continua, e quem entra ao vivo depois vai para a fila", () => {
+    expect(choose([one("a"), one("b"), one("c")], 100, 2, ["b", "c"])).toEqual(["b", "c"])
+    expect(choose([one("a"), one("b", false), one("c")], 100, 2, ["b", "c"])).toEqual(["c", "a"])
+    expect(choose([one("a"), one("b"), one("c")], 100, 1, ["c", "b"])).toEqual(["c"])
+    expect(choose([one("a"), one("b")], 100, 0, ["a"])).toEqual([])
+  })
   it("quem descansa ou ninguém sabe se está ao vivo fica de fora", () => {
     expect(choose([one("a", true, 200), one("b", null), one("c"), one("d", true, 100)], 100)).toEqual(["c", "d"])
     expect(choose([], 0)).toEqual([])

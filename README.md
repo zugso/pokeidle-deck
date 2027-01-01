@@ -64,12 +64,13 @@ Get-FileHash .\zugso-deck-*.exe
 ![Tela da Kick com o histórico de pontos e os canais ao vivo](docs/imagens/lives.png)
 
 1. Ligue o **Farm** na lateral. Sem conta vinculada, ele pede para você entrar na Twitch ou na Kick, na página do próprio site.
-2. Abra uma conta do PokeIdle e clique em **Twitch** e em **Kick** no jogo, uma vez cada. O app copia a lista de streamers para as abas certas.
+2. Os streamers do PokeIdle já vêm nas listas da Twitch e da Kick. Para conferir se a lista mudou, abra uma conta e clique em **Twitch** ou em **Kick** no jogo: o app copia a nova.
 3. Em cada aba, escolha quantas lives tocar ao mesmo tempo, de nenhuma a 4. Cada uma ocupa cerca de 500 MB.
 
-O app assiste aos primeiros da lista que estiverem ao vivo e troca quando uma live acaba.
+O app assiste a quem estiver ao vivo e mostra a imagem da live, há quanto tempo está nela e quantos pontos ela rendeu. Os outros online ficam numa fila numerada: quando uma live acaba, entra o número 1.
 
-- **Prioridade:** arraste os canais. Dá para adicionar os seus, vários de uma vez.
+- **Fila:** arraste para mudar a ordem. **Farmar agora** fura a fila, e **Passar a vez** chama o próximo.
+- **Seus canais:** dá para adicionar outros, vários de uma vez.
 - **Histórico:** os pontos de cada dia, em 7, 30 ou 90 dias.
 - **Recompensas:** use **Abrir canal** para ver a live dentro do app e resgatar você mesmo.
 - **Login expirado ou verificação de humano:** o farm daquele site para, e você recebe um aviso.
@@ -122,7 +123,7 @@ Diminua quantas lives tocam ao mesmo tempo, que é o que mais pesa. Depois, conf
 <details>
 <summary><b>A lista de streamers não apareceu.</b></summary>
 
-Abra uma conta e clique em **Twitch** ou **Kick** dentro do jogo. O app só lê a lista enquanto ela está na tela. Confira também se **Seguir os streamers do PokeIdle** está ligado em **Ajustes**.
+Confira se **Seguir os streamers do PokeIdle** está ligado em **Ajustes**. Se faltar alguém novo, abra uma conta e clique em **Twitch** ou **Kick** dentro do jogo. O app só lê a lista enquanto ela está na tela.
 </details>
 
 <details>

@@ -32,9 +32,11 @@ export function readPoints(text: unknown): number | null {
   return Math.round(Number(found[1].replace(",", ".")) * TIMES[found[2].toLowerCase()])
 }
 
-/** O que assistir: os primeiros da lista que estão ao vivo e não estão descansando de uma falha. */
-export const choose = (channels: { name: string; live: boolean | null; restUntil: number }[], now: number, most = 2): string[] =>
-  channels.filter((one) => one.live && one.restUntil <= now).slice(0, most).map((one) => one.name)
+/** O que assistir. Quem já está na vez continua até sair do ar, e as vagas que sobram vão para os primeiros da fila. */
+export function choose(channels: { name: string; live: boolean | null; restUntil: number }[], now: number, most = 2, current: string[] = []): string[] {
+  const able = channels.filter((one) => one.live && one.restUntil <= now).map((one) => one.name)
+  return [...current.filter((name) => able.includes(name)), ...able.filter((name) => !current.includes(name))].slice(0, most)
+}
 
 /** Vários canais colados de uma vez, separados por espaço, vírgula ou linha. */
 export function channelNames(platform: Platform, text: string): { names: string[]; bad: string[] } {

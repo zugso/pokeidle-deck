@@ -45,6 +45,8 @@ const bridge: Bridge = {
   placeChannel: ask("placeChannel"),
   showChannel: ask("showChannel"),
   farm: ask("farm"),
+  farmNow: ask("farmNow"),
+  passChannel: ask("passChannel"),
   onPlatform: listen("platform"),
   onAccounts: listen("accounts"),
 }

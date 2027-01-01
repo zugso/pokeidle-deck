@@ -14,14 +14,15 @@ const PACKS = 30 * 60_000
 const PROFILE = 24 * 3_600_000
 /** Só fotos dos próprios sites aparecem na interface. */
 const PHOTO = /^https:\/\/(files\.kick\.com|static-cdn\.jtvnw\.net)\//
+const FRAME = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]{100,90000}$/
 const EXCHANGE: Exchange = { on: false, kind: "xp", keep: 0, hours: 10 }
 const SIZE = { x: 0, y: 0, width: 1280, height: 720 }
 const PAGE = { sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false, backgroundThrottling: false, focusOnNavigation: false, autoplayPolicy: "no-user-gesture-required" } as const
 
 /** Tempos em milissegundos. Nos testes, são mais curtos. */
-export const TIMES = { tick: 10_000, live: 60_000, stall: 60_000, steady: 60_000, noPoints: 120_000, rest: 900_000, claim: 90_000, settle: 12_000, lower: 300_000, blocked: 45_000, human: 1_800_000 }
+export const TIMES = { tick: 10_000, live: 60_000, stall: 60_000, steady: 60_000, noPoints: 120_000, rest: 900_000, claim: 90_000, settle: 12_000, lower: 300_000, blocked: 45_000, human: 1_800_000, frame: 45_000 }
 
-type Channel = { name: string; /** A pessoa pôs na lista. Os outros vêm do jogo, e saem quando saem de lá. */ own: boolean; title: string; photo: string | null; packs: Pack[] | null; packsAt: number; /** A última vez que o app pediu o nome e a foto. */ profileAt: number; live: boolean | null; restUntil: number; fails: number; error: string | null; points: number | null; readAt: number | null; /** Consultas seguidas sem resposta. */ doubts: number }
+type Channel = { name: string; /** A pessoa pôs na lista. Os outros vêm do jogo, e saem quando saem de lá. */ own: boolean; title: string; photo: string | null; packs: Pack[] | null; packsAt: number; /** A última vez que o app pediu o nome e a foto. */ profileAt: number; live: boolean | null; topic: string | null; viewers: number | null; restUntil: number; fails: number; error: string | null; points: number | null; readAt: number | null; /** Consultas seguidas sem resposta. */ doubts: number }
 type Page = {
   platform: Platform
   name: string
@@ -41,14 +42,19 @@ type Page = {
   /** Um saldo novo que ainda precisa se repetir: o começo, ou uma queda. */
   candidate: number | null
   pointsAt: number
+  /** O que esta página rendeu: desde quando, e quantos pontos. */
+  startedAt: number | null
+  gained: number
+  frame: string | null
+  frameAt: number
   /** Desde quando o site pede login ou verificação. */
   blockedAt: number | null
 }
 type Options = {
   sites: Record<Platform, Site>
   exchangeable: boolean
-  /** Os streamers da Kick que o app já conhece, para antes de o jogo mostrar a lista. */
-  seed: string[]
+  /** Os streamers que o app já conhece, para antes de o jogo mostrar a lista. */
+  seed: Record<Platform, string[]>
   /** Se as listas seguem os streamers do jogo. */
   follow(): boolean
   times: typeof TIMES
@@ -88,6 +94,8 @@ export class Lives {
   #gone: Record<Platform, string[]> = { twitch: [], kick: [] }
   /** A pessoa ligou o farm sem conta: ele liga quando o login der certo. */
   #eager = false
+  /** Quem está na vez. Uma live que começa depois entra na fila, não no lugar de outra. */
+  #now: Record<Platform, string[]> = { twitch: [], kick: [] }
   #pages = new Map<string, Page>()
   #shown: { platform: Platform; name: string } | null = null
   #rect: Rect | null = null
@@ -118,8 +126,8 @@ export class Lives {
         if (name && !this.#partners[platform].some((old) => old.name === name)) this.#partners[platform].push({ name, title: typeof one.title === "string" && one.title ? one.title.slice(0, 40) : name, live: null, on: one.on === true })
       }
       this.#synced[platform] = this.#partners[platform].length > 0
+      if (!this.#synced[platform]) this.#partners[platform] = on.seed[platform].map((title) => ({ name: title.toLowerCase(), title, live: null, on: true }))
     }
-    if (!this.#synced.kick) this.#partners.kick = on.seed.map((name) => ({ name, title: name, live: null, on: true }))
     this.#merge(from.exchange)
     const spent = from.spent as { day?: unknown; hours?: unknown } | undefined
     if (typeof spent?.day === "string" && typeof spent.hours === "number" && Number.isInteger(spent.hours) && spent.hours >= 0) this.#spent = { day: spent.day, hours: spent.hours }
@@ -161,13 +169,14 @@ export class Lives {
       signed: this.#signed[platform],
       most: this.#most[platform],
       partners: { total: this.#partners[platform].length, live: this.#partners[platform].filter((one) => this.#find(platform, one.name)?.live ?? one.live).length, synced: this.#synced[platform] },
+      now: this.#now[platform].filter((name) => this.#pages.has(`${platform}:${name}`)),
       problem: this.#problem[platform],
       today: this.on.totals.sum(platform, 1, now),
       week: this.on.totals.sum(platform, 7, now),
       channels: this.#channels[platform].map((one) => {
         const page = this.#pages.get(`${platform}:${one.name}`)
         const partner = this.#partner(platform, one.name)
-        return { name: one.name, partner: partner ? (partner.on ? "on" : "waiting") : null, title: one.title, photo: one.photo, packs: one.packs, live: one.live, watching: !!page && page.since !== null, points: one.points, readAt: one.readAt, today: this.on.totals.sum(platform, 1, now, one.name).points, height: page?.height || null, error: one.doubts >= 3 ? "O site não respondeu se o canal está ao vivo." : one.error, resting: one.restUntil > now }
+        return { name: one.name, partner: partner ? (partner.on ? "on" : "waiting") : null, title: one.title, photo: one.photo, packs: one.packs, live: one.live, watching: !!page && page.since !== null, topic: one.live ? one.topic : null, viewers: one.live ? one.viewers : null, since: page?.startedAt ?? null, gained: page?.gained ?? 0, frame: page?.frame ?? null, points: one.points, readAt: one.readAt, today: this.on.totals.sum(platform, 1, now, one.name).points, height: page?.height || null, error: one.doubts >= 3 ? "O site não respondeu se o canal está ao vivo." : one.error, resting: one.restUntil > now }
       }),
     })
     return { paused: this.#paused, exchangeable: this.on.exchangeable, exchange: this.#exchange, hours: this.#hoursToday(now), twitch: farm("twitch"), kick: farm("kick"), shown: this.#shown }
@@ -295,6 +304,26 @@ export class Lives {
     this.#sync()
   }
 
+  /** Fura a fila. Se não há vaga, quem entrou por último volta para ela. */
+  farmNow(platform: Platform, name: string) {
+    const channel = this.#find(platform, name)
+    if (!channel) return
+    channel.restUntil = 0
+    this.#now[platform] = [name, ...this.#now[platform].filter((one) => one !== name)]
+    this.#sync()
+  }
+
+  /** Vai para o fim da fila, e o próximo entra. */
+  pass(platform: Platform, name: string) {
+    const list = this.#channels[platform]
+    const from = list.findIndex((one) => one.name === name)
+    if (from < 0) return
+    list.push(...list.splice(from, 1))
+    this.#now[platform] = this.#now[platform].filter((one) => one !== name)
+    this.#save()
+    this.#sync()
+  }
+
   pause(on: boolean) {
     this.#paused = on
     this.#eager = false
@@ -361,7 +390,7 @@ export class Lives {
   }
 
   #session = (platform: Platform): Session => session.fromPartition(`persist:live-${platform}`)
-  #fresh = (name: string): Channel => ({ name, own: true, title: name, photo: null, packs: null, packsAt: 0, profileAt: 0, live: null, restUntil: 0, fails: 0, error: null, points: null, readAt: null, doubts: 0 })
+  #fresh = (name: string): Channel => ({ name, own: true, title: name, photo: null, packs: null, packsAt: 0, profileAt: 0, live: null, topic: null, viewers: null, restUntil: 0, fails: 0, error: null, points: null, readAt: null, doubts: 0 })
   #find = (platform: Platform, name: string) => this.#channels[platform].find((one) => one.name === name)
   #partner = (platform: Platform, name: string) => this.#partners[platform].find((one) => one.name === name)
   #isShown = (platform: Platform, name: string) => this.#shown?.platform === platform && this.#shown.name === name
@@ -408,8 +437,10 @@ export class Lives {
       if (photo && PHOTO.test(photo)) channel.photo = photo
     }
     try {
-      const { live, ...rest } = await site.about(channel.name, look)
+      const { live, topic, viewers, ...rest } = await site.about(channel.name, look)
       known(rest)
+      channel.topic = topic ?? null
+      channel.viewers = viewers ?? null
       // A primeira resposta só diz como está, não que algo mudou.
       if (channel.live !== null && channel.live !== live) this.on.note(live ? "live" : "end", platform, channel.name, channel.own)
       channel.live = live
@@ -454,7 +485,10 @@ export class Lives {
     }
     const keep = new Set<string>()
     for (const platform of PLATFORMS) {
-      if (!this.#paused && this.#signed[platform] && !this.#problem[platform]) for (const name of choose(this.#channels[platform], now, this.#most[platform])) keep.add(`${platform}:${name}`)
+      if (!this.#paused && this.#signed[platform] && !this.#problem[platform]) {
+        this.#now[platform] = choose(this.#channels[platform], now, this.#most[platform], this.#now[platform])
+        for (const name of this.#now[platform]) keep.add(`${platform}:${name}`)
+      }
     }
     if (this.#shown) keep.add(`${this.#shown.platform}:${this.#shown.name}`)
     for (const key of [...this.#pages.keys()]) if (!keep.has(key)) this.#close(key)
@@ -472,7 +506,7 @@ export class Lives {
     if (old) return old
     const now = Date.now()
     const view = new WebContentsView({ webPreferences: { ...PAGE, session: this.#session(platform) } })
-    const page: Page = { platform, name, view, movedAt: now, since: null, time: 0, tickAt: now, height: null, claimedAt: null, preferredAt: null, loweredAt: null, low: null, points: null, candidate: null, pointsAt: now, blockedAt: null }
+    const page: Page = { platform, name, view, movedAt: now, since: null, time: 0, tickAt: now, height: null, claimedAt: null, preferredAt: null, loweredAt: null, low: null, points: null, candidate: null, pointsAt: now, blockedAt: null, startedAt: null, gained: 0, frame: null, frameAt: 0 }
     this.#pages.set(key, page)
     view.setBounds(SIZE)
     view.setBackgroundColor("#191919")
@@ -617,6 +651,12 @@ export class Lives {
       if (page.since !== null && !slept) totals.add(page.platform, page.name, { watched: gap }, now)
       if (page.since === null) page.pointsAt = now
       page.since ??= now
+      page.startedAt ??= now
+      if (now - page.frameAt > times.frame) {
+        page.frameAt = now
+        const frame = await this.#run(web, site.frame)
+        if (typeof frame === "string" && FRAME.test(frame)) page.frame = frame
+      }
       page.movedAt = now
       if (now - page.since >= times.steady) {
         channel.fails = 0
@@ -652,7 +692,10 @@ export class Lives {
       const again = points === page.candidate
       page.candidate = points
       if (!again) return
-    } else if (points > page.points) this.on.totals.add(page.platform, page.name, { points: points - page.points }, now)
+    } else if (points > page.points) {
+      page.gained += points - page.points
+      this.on.totals.add(page.platform, page.name, { points: points - page.points }, now)
+    }
     page.candidate = null
     page.points = points
     channel.readAt = now
