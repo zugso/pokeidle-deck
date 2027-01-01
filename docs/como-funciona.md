@@ -1,0 +1,51 @@
+# Como o Zugso Deck funciona
+
+## Regras que o código precisa respeitar
+
+**No jogo.** Os [termos do PokeIdle](https://pokeidle.io/termos) permitem ferramentas que dão acesso ao jogo e que só consultam dados. Proíbem programas que joguem, cliquem ou negociem pela pessoa, mais de 4 contas por pessoa, VPN e proxy. Por isso:
+
+- O app não altera as páginas do jogo, não clica nelas e não lê a conexão delas.
+- A única coisa consultada é o nick de quem entrou. Em login por Google ou Discord, o jogo o guarda junto da sessão: a busca acontece dentro da página, e só o nick sai dela. O token nunca.
+- São no máximo 4 contas, e o app nunca configura proxy nem se disfarça de outro navegador.
+- Uma verificação de humano é sempre respondida pela pessoa.
+
+**Nas lives.** O vídeo toca de verdade, sem som e na menor qualidade do canal. O app não finge presença, não usa o login para chamar serviços internos dos sites, não responde a verificações e não resgata recompensas. É uma conta por site. Assistir de forma automática pode contrariar as regras da Twitch e da Kick.
+
+**Com os dados.** Tudo fica no computador. Senhas, tokens e valores de cookie nunca são lidos nem vão para os registros.
+
+## Partes
+
+| Pasta ou arquivo | O que faz |
+|---|---|
+| `src/main/index.ts` | Janela, bandeja, atalhos e os pedidos da interface |
+| `src/main/accounts.ts` | Lista de contas, ordem, nome e espaços da grade |
+| `src/main/views.ts` | A página de cada conta: abrir, congelar, foto, quedas |
+| `src/main/guard.ts`, `links.ts` | Permissões, janelas de login e links |
+| `src/main/lives/rules.ts`, `totals.ts` | O que assistir e a soma por dia. Sem Electron, fáceis de testar |
+| `src/main/lives/sites.ts` | O que muda entre Twitch e Kick |
+| `src/main/lives/lives.ts` | As páginas das lives, leituras, falhas e login |
+| `src/main/history.ts` | O que rodou e o que aconteceu, por 30 dias |
+| `src/main/updates.ts` | Procura, baixa, confere e instala versões |
+| `src/shared` | Tipos, grade, frases do Dashboard e versões |
+| `src/renderer` | A interface, em React. Só mostra o estado e envia pedidos |
+
+Cada conta e cada site de live tem a própria partição do Electron, com login separado. As páginas de fora rodam isoladas, sem acesso à interface nem ao Node.
+
+## Comportamentos que não são óbvios
+
+- **Congelar** tira a página da janela. Ela continua rodando na velocidade normal e deixa de ser desenhada. De tempos em tempos o app tira uma foto, para a pessoa notar um aviso do jogo.
+- **As páginas ficam por cima da interface.** Por isso menus e perguntas ficam numa camada à parte, por cima de tudo (`src/main/overlay.ts`), e as outras telas tiram as páginas da frente.
+- **As fotos das contas** são tiradas numa janela que existe só naquele instante, fora dos monitores. O navegador não tem imagem de uma página que nunca apareceu inteira.
+- **Sair pergunta antes** quando o jogo avisa que há uma entrada paga em uso.
+- **Quem está ao vivo** vem de uma consulta pública, sem login. Na Twitch, a miniatura só existe para quem está ao vivo. Na Kick, é a página pública do canal.
+- **Um ganho de pontos** é o aumento do saldo entre duas leituras da mesma página. O primeiro saldo e uma queda precisam se repetir, para um "0" passageiro não virar ganho. Se uma raid leva a página a outro canal, nada dali conta.
+- **Um canal que falha 3 vezes** descansa 15 minutos. Falta de internet não conta como falha.
+- **A atualização** é procurada a cada 2 minutos e quando a pessoa olha para a janela. O app só abre um arquivo com o tamanho e o SHA-256 publicados, e só depois de um clique.
+
+## Testes
+
+- `npm test`: a lógica.
+- `npm run test:app`: o app aberto contra um jogo, uma Twitch e uma Kick de mentira, que ficam em `test/e2e`. Nenhum teste usa os sites de verdade.
+- `npm run test:update`: instala e atualiza de verdade um app à parte e o desinstala no fim.
+
+Se um site mudar a página, o lugar de ajustar é `src/main/lives/sites.ts`.

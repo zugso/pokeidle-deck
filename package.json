@@ -1,0 +1,74 @@
+{
+  "name": "pokeidle-deck",
+  "productName": "Zugso Deck",
+  "version": "0.5.0",
+  "description": "Várias contas do PokeIdle numa janela só, com farm de lives.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zugso/pokeidle-deck.git"
+  },
+  "private": true,
+  "type": "module",
+  "main": "./out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:app": "electron-vite build && node test/e2e/run.mjs",
+    "package": "electron-vite build && electron-builder --win nsis --x64 --publish never",
+    "publish": "node scripts/publicar.mjs",
+    "test:update": "node test/e2e/update.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "electron": "^45.8.3",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "playwright-core": "^1.66.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  },
+  "author": "zugso",
+  "build": {
+    "appId": "br.zugso.pokeidledeck",
+    "productName": "Zugso Deck",
+    "directories": {
+      "output": "dist/versoes"
+    },
+    "files": [
+      "out/**",
+      "build/icon.png",
+      "package.json"
+    ],
+    "win": {
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "include": "build/installer.nsh"
+    },
+    "extraFiles": [
+      {
+        "from": "LICENSE",
+        "to": "LICENSE.txt"
+      },
+      {
+        "from": "LICENCAS-DE-TERCEIROS.md",
+        "to": "LICENCAS-DE-TERCEIROS.md"
+      },
+      {
+        "from": "src/renderer/src/assets/fonts/OFL-SpaceGrotesk.txt",
+        "to": "LICENSE.SpaceGrotesk.txt"
+      }
+    ]
+  }
+}
