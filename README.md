@@ -12,9 +12,9 @@ Gratuito, de código aberto e sem cadastro no app.
 
 </div>
 
-![Dashboard com quatro contas rodando e a linha do dia](docs/imagens/dashboard.png)
+![Dashboard com um cartão por conta, o que o farm rendeu e o que aconteceu no dia](docs/imagens/dashboard.png)
 
-<sub>As imagens usam contas e canais de exemplo, num jogo de teste.</sub>
+<sub>Telas reais do app, com os nomes das contas trocados.</sub>
 
 ## O que ele faz
 
@@ -22,7 +22,8 @@ Gratuito, de código aberto e sem cadastro no app.
 - **Mais leve.** Contas fora da tela continuam jogando, mas deixam de ser desenhadas. O app mostra quantos MB cada uma usa.
 - **Farm de lives.** Assiste às lives da Twitch e da Kick sem som e na menor qualidade, e coleta os baús da Twitch.
 - **Streamers do PokeIdle.** Copia a lista do jogo, mostra quantos estão online e assiste a quem estiver ao vivo.
-- **Dashboard.** Mostra o que rodou no dia, as quedas, os baús e a última imagem de cada conta.
+- **Dashboard.** Mostra como está cada conta, quanto ela jogou no dia, se caiu e quanto o farm rendeu.
+- **Resgate automático.** Troca os pontos dos canais pelo bônus do PokeIdle que você escolher.
 - **Volta sozinho.** Se um jogo cai ou a internet falha, o app tenta de novo.
 - **Atualização com um clique.** Um botão aparece na lateral quando sai uma versão nova.
 
@@ -45,6 +46,10 @@ Get-FileHash .\zugso-deck-*.exe
 2. Clique numa conta da lateral para abrir o jogo.
 3. No topo, escolha se quer ver 1, 2 ou 4 contas.
 
+![O PokeIdle aberto dentro do app](docs/imagens/jogo.png)
+
+![Quatro contas na mesma janela](docs/imagens/contas.png)
+
 | Para | Faça |
 |---|---|
 | Renomear uma conta | Dois cliques no nome. Apague tudo para voltar ao nick |
@@ -57,11 +62,11 @@ Get-FileHash .\zugso-deck-*.exe
 - **Congelar** troca o jogo por uma foto em preto e branco. Ele continua rodando, e a foto é refeita a cada 5 minutos.
 - **Fechar a janela** deixa as contas rodando na bandeja. Para encerrar, use **Sair** no ícone da bandeja. Dá para mudar isso em Ajustes.
 - **Fechar uma conta** guarda o login. **Remover** apaga.
-- **No Dashboard**, amarelo é queda e estrela é baú. Clique numa faixa para ver só o que aconteceu nela, e use as setas da data para ver os dias anteriores.
+- **No Dashboard**, a barra de cada conta mostra o dia: claro é rodando, amarelo é queda. Use as setas da data para ver os dias anteriores.
 
 ## Farm de lives
 
-![Tela da Kick com o histórico de pontos e os canais ao vivo](docs/imagens/lives.png)
+![Tela Farm com Twitch e Kick lado a lado, quem está sendo farmado e a fila](docs/imagens/farm.png)
 
 1. Na lateral, abra **Farm**. Twitch e Kick ficam lado a lado, cada uma com a sua conta, fila, pontos e canais. Ligue a chave no topo: sem conta vinculada, o app pede para você entrar num dos sites.
 2. Os streamers do PokeIdle já vêm nas listas da Twitch e da Kick. Para conferir se a lista mudou, abra uma conta e clique em **Twitch** ou em **Kick** no jogo: o app copia a nova.
@@ -78,10 +83,6 @@ O app assiste a quem estiver ao vivo e mostra a imagem da live, há quanto tempo
 
 > [!WARNING]
 > Assistir a lives de forma automática pode contrariar as regras da Twitch e da Kick. O risco é de quem usa.
-
-## Ajustes
-
-![Ajustes separados por setor](docs/imagens/ajustes.png)
 
 ## Regras do PokeIdle
 
