@@ -2,7 +2,7 @@ import { BrowserWindow, type Session, session, shell, type WebContents, WebConte
 import type { Exchange, Farm, Lives as View, Pack, Platform, Rect } from "../../shared/types"
 import { isWeb } from "../links"
 import { look } from "./look"
-import { OFFICIAL } from "./official"
+import type { Partner, Partners } from "./partners"
 import { channelName, channelNames, choose, readPoints } from "./rules"
 import type { Reading, Site } from "./sites"
 import type { Totals } from "./totals"
@@ -19,9 +19,9 @@ const SIZE = { x: 0, y: 0, width: 1280, height: 720 }
 const PAGE = { sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false, backgroundThrottling: false, focusOnNavigation: false, autoplayPolicy: "no-user-gesture-required" } as const
 
 /** Tempos em milissegundos. Nos testes, são mais curtos. */
-export const TIMES = { tick: 10_000, live: 120_000, stall: 60_000, steady: 60_000, noPoints: 120_000, rest: 900_000, claim: 90_000, settle: 12_000, lower: 300_000, blocked: 45_000, human: 1_800_000 }
+export const TIMES = { tick: 10_000, live: 60_000, stall: 60_000, steady: 60_000, noPoints: 120_000, rest: 900_000, claim: 90_000, settle: 12_000, lower: 300_000, blocked: 45_000, human: 1_800_000 }
 
-type Channel = { name: string; title: string; photo: string | null; packs: Pack[] | null; packsAt: number; /** A última vez que o app pediu o nome e a foto. */ profileAt: number; live: boolean | null; restUntil: number; fails: number; error: string | null; points: number | null; readAt: number | null; /** Consultas seguidas sem resposta. */ doubts: number }
+type Channel = { name: string; /** A pessoa pôs na lista. Os outros vêm do jogo, e saem quando saem de lá. */ own: boolean; title: string; photo: string | null; packs: Pack[] | null; packsAt: number; /** A última vez que o app pediu o nome e a foto. */ profileAt: number; live: boolean | null; restUntil: number; fails: number; error: string | null; points: number | null; readAt: number | null; /** Consultas seguidas sem resposta. */ doubts: number }
 type Page = {
   platform: Platform
   name: string
@@ -47,14 +47,18 @@ type Page = {
 type Options = {
   sites: Record<Platform, Site>
   exchangeable: boolean
+  /** Os streamers da Kick que o app já conhece, para antes de o jogo mostrar a lista. */
+  seed: string[]
+  /** Se as listas seguem os streamers do jogo. */
+  follow(): boolean
   times: typeof TIMES
   totals: Totals
   window(): BrowserWindow | undefined
   save(data: unknown): void
   changed(): void
   warn(platform: Platform, text: string): void
-  /** Um baú coletado, ou um canal da lista que entrou ao vivo ou saiu. */
-  note(kind: "chest" | "live" | "end", platform: Platform, channel: string): void
+  /** Um baú coletado, ou um canal da lista que entrou ao vivo ou saiu. `own`: foi a pessoa que pôs o canal na lista. */
+  note(kind: "chest" | "live" | "end", platform: Platform, channel: string, own: boolean): void
   log(text: string): void
 }
 
@@ -77,6 +81,13 @@ export class Lives {
   #most: Record<Platform, number> = { twitch: 2, kick: 2 }
   #exchange = { ...EXCHANGE }
   #spent = { day: "", hours: 0 }
+  #partners: Record<Platform, Partner[]> = { twitch: [], kick: [] }
+  /** A lista já veio do jogo alguma vez. */
+  #synced: Record<Platform, boolean> = { twitch: false, kick: false }
+  /** Streamers que a pessoa tirou da lista: não voltam sozinhos. */
+  #gone: Record<Platform, string[]> = { twitch: [], kick: [] }
+  /** A pessoa ligou o farm sem conta: ele liga quando o login der certo. */
+  #eager = false
   #pages = new Map<string, Page>()
   #shown: { platform: Platform; name: string } | null = null
   #rect: Rect | null = null
@@ -97,6 +108,18 @@ export class Lives {
       this.#signed[platform] = signed[platform] === true
       if (Number.isInteger(most[platform])) this.#most[platform] = Math.max(0, Math.min(4, most[platform] as number))
     }
+    const partners = (from.partners ?? {}) as Record<string, unknown>
+    const gone = (from.gone ?? {}) as Record<string, unknown>
+    for (const platform of PLATFORMS) {
+      const names = Array.isArray(gone[platform]) ? gone[platform] : []
+      this.#gone[platform] = names.filter((one) => typeof one === "string" && channelName(platform, one) === one)
+      for (const one of Array.isArray(partners[platform]) ? partners[platform] : []) {
+        const name = typeof one?.name === "string" ? channelName(platform, one.name) : null
+        if (name && !this.#partners[platform].some((old) => old.name === name)) this.#partners[platform].push({ name, title: typeof one.title === "string" && one.title ? one.title.slice(0, 40) : name, live: null, on: one.on === true })
+      }
+      this.#synced[platform] = this.#partners[platform].length > 0
+    }
+    if (!this.#synced.kick) this.#partners.kick = on.seed.map((name) => ({ name, title: name, live: null, on: true }))
     this.#merge(from.exchange)
     const spent = from.spent as { day?: unknown; hours?: unknown } | undefined
     if (typeof spent?.day === "string" && typeof spent.hours === "number" && Number.isInteger(spent.hours) && spent.hours >= 0) this.#spent = { day: spent.day, hours: spent.hours }
@@ -105,7 +128,7 @@ export class Lives {
         const name = typeof one?.name === "string" ? channelName(platform, one.name) : null
         if (!name || this.#channels[platform].length === LONGEST || this.#find(platform, name)) continue
         const points = Number.isFinite(one.points) ? one.points : null
-        this.#channels[platform].push({ ...this.#fresh(name), title: typeof one.title === "string" && one.title ? one.title.slice(0, 40) : name, photo: typeof one.photo === "string" && PHOTO.test(one.photo) ? one.photo : null, points, readAt: points !== null && Number.isFinite(one.readAt) ? one.readAt : null })
+        this.#channels[platform].push({ ...this.#fresh(name), own: one.own !== false, title: typeof one.title === "string" && one.title ? one.title.slice(0, 40) : name, photo: typeof one.photo === "string" && PHOTO.test(one.photo) ? one.photo : null, points, readAt: points !== null && Number.isFinite(one.readAt) ? one.readAt : null })
       }
     }
   }
@@ -120,6 +143,7 @@ export class Lives {
       })
       await this.#checkLogin(platform)
     }
+    this.#join()
     await this.#checkLive()
     this.#timers = [setInterval(() => void this.#tick(), this.on.times.tick), setInterval(() => void this.#checkLive(), this.on.times.live)]
   }
@@ -136,12 +160,14 @@ export class Lives {
     const farm = (platform: Platform): Farm => ({
       signed: this.#signed[platform],
       most: this.#most[platform],
+      partners: { total: this.#partners[platform].length, live: this.#partners[platform].filter((one) => this.#find(platform, one.name)?.live ?? one.live).length, synced: this.#synced[platform] },
       problem: this.#problem[platform],
       today: this.on.totals.sum(platform, 1, now),
       week: this.on.totals.sum(platform, 7, now),
       channels: this.#channels[platform].map((one) => {
         const page = this.#pages.get(`${platform}:${one.name}`)
-        return { name: one.name, title: one.title, photo: one.photo, packs: one.packs, live: one.live, watching: !!page && page.since !== null, points: one.points, readAt: one.readAt, today: this.on.totals.sum(platform, 1, now, one.name).points, height: page?.height || null, error: one.doubts >= 3 ? "O site não respondeu se o canal está ao vivo." : one.error, resting: one.restUntil > now }
+        const partner = this.#partner(platform, one.name)
+        return { name: one.name, partner: partner ? (partner.on ? "on" : "waiting") : null, title: one.title, photo: one.photo, packs: one.packs, live: one.live, watching: !!page && page.since !== null, points: one.points, readAt: one.readAt, today: this.on.totals.sum(platform, 1, now, one.name).points, height: page?.height || null, error: one.doubts >= 3 ? "O site não respondeu se o canal está ao vivo." : one.error, resting: one.restUntil > now }
       }),
     })
     return { paused: this.#paused, exchangeable: this.on.exchangeable, exchange: this.#exchange, hours: this.#hoursToday(now), twitch: farm("twitch"), kick: farm("kick"), shown: this.#shown }
@@ -150,6 +176,11 @@ export class Lives {
   /** As lives que estão tocando agora. */
   watching(): { platform: Platform; name: string }[] {
     return [...this.#pages.values()].filter((one) => one.since !== null).map(({ platform, name }) => ({ platform, name }))
+  }
+
+  /** Se há alguma conta vinculada para assistir. */
+  get signed() {
+    return PLATFORMS.some((platform) => this.#signed[platform])
   }
 
   get working() {
@@ -166,14 +197,47 @@ export class Lives {
     if (!names.length) throw new Error(`Escreva o nome ou o link de um canal da ${title}.`)
     const fresh = names.filter((name) => !this.#find(platform, name))
     if (!fresh.length) throw new Error(names.length === 1 ? "Esse canal já está na lista." : "Esses canais já estão na lista.")
-    this.#join(platform, fresh)
+    if (this.#channels[platform].length + fresh.length > LONGEST) throw new Error(`A lista aceita até ${LONGEST} canais.`)
+    this.#gone[platform] = this.#gone[platform].filter((name) => !fresh.includes(name))
+    this.#enter(platform, fresh.map((name) => this.#fresh(name)))
     if (bad.length) throw new Error(`Não reconheci: ${bad.slice(0, 3).join(", ")}.`)
   }
 
-  addOfficial() {
-    const fresh = OFFICIAL.filter((name) => !this.#find("kick", name))
-    if (!fresh.length) throw new Error("Os canais com bônus que o app conhece já estão na lista.")
-    this.#join("kick", fresh)
+  /** A lista de streamers que o jogo está mostrando. Devolve as plataformas em que ela mudou. */
+  partners(found: Partners): Platform[] {
+    const names = (list: Partner[]) => list.map((one) => `${one.name}:${one.on}`).sort().join()
+    const news = PLATFORMS.filter((platform) => found[platform] && (!this.#synced[platform] || names(found[platform]) !== names(this.#partners[platform])))
+    for (const platform of PLATFORMS) {
+      const list = found[platform]
+      if (!list) continue
+      // O jogo viu alguém entrar ou sair antes do app: confere na hora.
+      const turned = list.filter((one) => { const now = this.#find(platform, one.name); return now && now.live !== one.live && this.#partner(platform, one.name)?.live !== one.live })
+      this.#partners[platform] = list
+      this.#synced[platform] = true
+      this.#askAll(platform, turned.map((one) => this.#find(platform, one.name)!))
+    }
+    if (news.length) this.#join()
+    return news
+  }
+
+  /** O ajuste mudou. */
+  follow() {
+    this.#join()
+  }
+
+  /** Deixa as listas como no jogo. O que a pessoa pôs fica, e o que ela tirou não volta. */
+  #join() {
+    if (!this.on.follow()) return
+    for (const platform of PLATFORMS) {
+      const list = this.#partners[platform]
+      if (!list.length) continue
+      this.#channels[platform] = this.#channels[platform].filter((one) => one.own || this.#partner(platform, one.name) || this.#isShown(platform, one.name))
+      // Quem já dá bônus vem primeiro.
+      const fresh = [...list].sort((a, b) => Number(b.on) - Number(a.on)).filter((one) => !this.#find(platform, one.name) && !this.#gone[platform].includes(one.name)).slice(0, LONGEST - this.#channels[platform].length)
+      if (fresh.length) this.#enter(platform, fresh.map(({ name, title, live }) => ({ ...this.#fresh(name), own: false, title, live })))
+    }
+    this.#save()
+    this.#sync()
   }
 
   setMost(platform: Platform, most: number) {
@@ -189,13 +253,15 @@ export class Lives {
     this.on.changed()
   }
 
-  #join(platform: Platform, names: string[]) {
-    if (this.#channels[platform].length + names.length > LONGEST) throw new Error(`A lista aceita até ${LONGEST} canais.`)
-    const fresh = names.map((name) => this.#fresh(name))
+  #enter(platform: Platform, fresh: Channel[]) {
     this.#channels[platform].push(...fresh)
     this.#save()
     this.on.changed()
-    void each(fresh, async (channel) => {
+    this.#askAll(platform, fresh)
+  }
+
+  #askAll(platform: Platform, list: Channel[]) {
+    void each(list, async (channel) => {
       await this.#ask(platform, channel)
       this.#sync()
     })
@@ -213,6 +279,7 @@ export class Lives {
   #hoursToday = (now: number) => (this.#spent.day === this.#today(now) ? this.#spent.hours : 0)
 
   remove(platform: Platform, name: string) {
+    if (this.#partner(platform, name) && !this.#gone[platform].includes(name)) this.#gone[platform].push(name)
     this.#channels[platform] = this.#channels[platform].filter((one) => one.name !== name)
     if (this.#isShown(platform, name)) this.#shown = null
     this.#save()
@@ -230,11 +297,9 @@ export class Lives {
 
   pause(on: boolean) {
     this.#paused = on
-    // Parado, o app não acompanha quem está ao vivo. Ao voltar, a primeira resposta não pode parecer uma novidade.
-    for (const platform of PLATFORMS) for (const one of this.#channels[platform]) one.live = null
+    this.#eager = false
     this.#save()
     this.#sync()
-    if (!on) void this.#checkLive()
   }
 
   /** Mostra a página de um canal, com som, ou volta a esconder com \`null\`. */
@@ -260,7 +325,9 @@ export class Lives {
     this.#draw()
   }
 
-  signIn(platform: Platform) {
+  /** `start`: o farm liga assim que o login der certo. */
+  signIn(platform: Platform, start = false) {
+    this.#eager ||= start
     const open = this.#login[platform]
     if (open && !open.isDestroyed()) return open.focus()
     const site = this.on.sites[platform]
@@ -275,7 +342,10 @@ export class Lives {
       delete this.#login[platform]
       // A pessoa pode ter resolvido ali sem o login mudar. Se não resolveu, o aviso volta.
       if (this.#signed[platform]) this.#solve(platform)
-      void this.#checkLogin(platform).then(() => this.#sync())
+      void this.#checkLogin(platform).then(() => {
+        if (!Object.keys(this.#login).length) this.#eager = false
+        this.#sync()
+      })
     })
     void at.loadURL(site.login).catch(() => {})
   }
@@ -291,12 +361,13 @@ export class Lives {
   }
 
   #session = (platform: Platform): Session => session.fromPartition(`persist:live-${platform}`)
-  #fresh = (name: string): Channel => ({ name, title: name, photo: null, packs: null, packsAt: 0, profileAt: 0, live: null, restUntil: 0, fails: 0, error: null, points: null, readAt: null, doubts: 0 })
+  #fresh = (name: string): Channel => ({ name, own: true, title: name, photo: null, packs: null, packsAt: 0, profileAt: 0, live: null, restUntil: 0, fails: 0, error: null, points: null, readAt: null, doubts: 0 })
   #find = (platform: Platform, name: string) => this.#channels[platform].find((one) => one.name === name)
+  #partner = (platform: Platform, name: string) => this.#partners[platform].find((one) => one.name === name)
   #isShown = (platform: Platform, name: string) => this.#shown?.platform === platform && this.#shown.name === name
 
   #save() {
-    this.on.save({ paused: this.#paused, signed: this.#signed, most: this.#most, exchange: this.#exchange, spent: this.#spent, ...Object.fromEntries(PLATFORMS.map((platform) => [platform, this.#channels[platform].map(({ name, title, photo, points, readAt }) => ({ name, title, photo, points, readAt }))])) })
+    this.on.save({ paused: this.#paused, signed: this.#signed, most: this.#most, exchange: this.#exchange, spent: this.#spent, gone: this.#gone, partners: Object.fromEntries(PLATFORMS.map((platform) => [platform, this.#synced[platform] ? this.#partners[platform].map(({ name, title, on }) => ({ name, title, on })) : []])), ...Object.fromEntries(PLATFORMS.map((platform) => [platform, this.#channels[platform].map(({ name, own, title, photo, points, readAt }) => ({ name, own, title, photo, points, readAt }))])) })
   }
 
   async #checkLogin(platform: Platform) {
@@ -309,6 +380,7 @@ export class Lives {
     this.#save()
     if (signed) {
       this.#solve(platform)
+      if (this.#eager) this.#paused = this.#eager = false
       // O site ainda grava o resto do login logo depois do cookie.
       if (window) setTimeout(() => window.isDestroyed() || window.close(), 1500)
     } else this.#trouble(platform, `O login da ${site.title} expirou. Entre de novo.`)
@@ -339,7 +411,7 @@ export class Lives {
       const { live, ...rest } = await site.about(channel.name, look)
       known(rest)
       // A primeira resposta só diz como está, não que algo mudou.
-      if (channel.live !== null && channel.live !== live) this.on.note(live ? "live" : "end", platform, channel.name)
+      if (channel.live !== null && channel.live !== live) this.on.note(live ? "live" : "end", platform, channel.name, channel.own)
       channel.live = live
       channel.doubts = 0
     } catch (error) {
@@ -366,7 +438,8 @@ export class Lives {
     if (now - this.#checkedAt > this.on.times.live * 3) for (const platform of PLATFORMS) for (const one of this.#channels[platform]) one.live = null
     this.#checkedAt = now
     const all = PLATFORMS.flatMap((platform) => this.#channels[platform].map((channel) => ({ platform, channel })))
-    if (!this.#paused) await each(all, ({ platform, channel }) => this.#ask(platform, channel))
+    // Mesmo com o farm desligado, a lateral mostra quantos estão ao vivo.
+    await each(all, ({ platform, channel }) => this.#ask(platform, channel))
     this.#save()
     this.#sync()
   }
@@ -562,7 +635,7 @@ export class Lives {
     if (site.claim && seen) {
       if (page.claimedAt !== null && !seen.chest) {
         totals.add(page.platform, page.name, { chests: 1 }, now)
-        this.on.note("chest", page.platform, page.name)
+        this.on.note("chest", page.platform, page.name, channel.own)
         page.claimedAt = null
       } else if (seen.chest && (page.claimedAt === null || now - page.claimedAt > times.claim)) {
         page.claimedAt = now

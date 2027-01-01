@@ -149,7 +149,7 @@ export function LivesPage({ state, usage, run, platform }: { state: State; usage
       <Face one={one} />
       <span className="text">
         <span className="name">{one.title}</span>
-        <span className="meta">{describeChannel(one, { ...farm, paused: lives.paused })}{one.watching ? `${one.height ? ` em ${one.height}p` : ""}${usage.lives[`${platform}:${one.name}`] ? `, ${megabytes(usage.lives[`${platform}:${one.name}`])}` : ""}` : ""}</span>
+        <span className="meta">{describeChannel(one, { ...farm, paused: lives.paused })}{one.watching ? `${one.height ? ` em ${one.height}p` : ""}${usage.lives[`${platform}:${one.name}`] ? `, ${megabytes(usage.lives[`${platform}:${one.name}`])}` : ""}` : ""}{one.partner === "waiting" ? ", ainda sem bônus no PokeIdle" : ""}</span>
         {one.error && one.live !== false && !one.watching && <span className="meta why">{one.error}</span>}
       </span>
       <Goal one={one} exchange={lives.exchangeable ? lives.exchange : undefined} />
@@ -186,10 +186,10 @@ export function LivesPage({ state, usage, run, platform }: { state: State; usage
             {/Entre de novo/.test(farm.problem) && <button onClick={() => void run(window.deck.signIn(platform))}>Entrar de novo</button>}
           </p>
         )}
-        {lives.paused && (
+        {lives.paused && farm.signed && (
           <p className="strip">
-            O farm das lives está pausado.
-            <button onClick={() => void run(window.deck.pauseLives(false))}>Retomar</button>
+            O farm está desligado.
+            <button onClick={() => void run(window.deck.farm(true))}>Ligar</button>
           </p>
         )}
 
@@ -205,7 +205,7 @@ export function LivesPage({ state, usage, run, platform }: { state: State; usage
         {platform === "kick" && known && lives.exchangeable && <Exchanger exchange={lives.exchange} hours={lives.hours} run={run} />}
 
         <section>
-          <h2>Canais, em ordem de prioridade</h2>
+          <h2>Canais, em ordem de prioridade{farm.partners.total > 0 && <span>{farm.partners.live} de {farm.partners.total} streamers do PokeIdle online</span>}</h2>
           <form
             className="adding"
             onSubmit={(event) => {
@@ -219,8 +219,10 @@ export function LivesPage({ state, usage, run, platform }: { state: State; usage
           >
             <input value={text} aria-label={`Canal da ${name}`} placeholder={`Nome do canal ou ${EXAMPLE[platform]}. Pode colar vários`} onChange={(event) => setText(event.target.value)} />
             <button type="submit" disabled={!text.trim()}>Adicionar canal</button>
-            {platform === "kick" && <button type="button" title="Junta à lista os canais que dão bônus do PokeIdle por pontos" onClick={() => void run(window.deck.addOfficial())}>Adicionar os que dão bônus</button>}
           </form>
+          {!farm.partners.synced && state.settings.syncChannels && (
+            <p className="hint">Para trazer {farm.partners.total ? "a lista completa" : "os streamers do PokeIdle"}, abra uma conta e clique em {name} no jogo, uma vez. O app copia a lista e cuida do resto.</p>
+          )}
           {farm.channels.length === 0 && <p className="hint">Nenhum canal ainda. O app assiste aos primeiros da lista que estiverem ao vivo e troca sozinho quando uma live acaba.</p>}
           {here.length > 0 && <ul className="channels">{here.map(row)}</ul>}
           {away.length > 0 && (

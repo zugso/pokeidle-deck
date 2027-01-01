@@ -1,6 +1,7 @@
 import { BaseWindow, type BrowserWindow, screen, type WebContents, WebContentsView } from "electron"
 import type { Why } from "../shared/day"
 import type { Rect, Status } from "../shared/types"
+import { LISTS } from "./lives/partners"
 import { accountSession, guardPage, pageOptions } from "./guard"
 import { sameSite } from "./links"
 
@@ -48,7 +49,7 @@ const NICK = `(() => {
 const START = { x: 0, y: 0, width: 1280, height: 720 }
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
-/** As páginas das contas. Nada aqui altera ou clica dentro do jogo. A única coisa lida é o nick, em `nick`. */
+/** As páginas das contas. Nada aqui altera ou clica dentro do jogo. Só duas coisas são lidas: o nick, em `nick`, e a lista pública de streamers, em `partners`. */
 export class Views {
   #all = new Map<string, Entry>()
   #full: string | null = null
@@ -179,11 +180,15 @@ export class Views {
   }
 
   /** O nick que o jogo guarda no navegador, ou nada. É só uma consulta: nenhum outro dado é lido. */
-  async nick(id: string): Promise<unknown> {
+  nick = (id: string) => this.#look(id, NICK)
+  /** Os streamers que o jogo está mostrando na tela agora. */
+  partners = (id: string) => this.#look(id, LISTS)
+
+  async #look(id: string, code: string): Promise<unknown> {
     const entry = this.#all.get(id)
     const page = entry?.view.webContents
     if (!page || entry.status !== "open" || !sameSite(page.getURL(), this.on.game)) return undefined
-    return Promise.race([page.mainFrame.executeJavaScript(NICK), wait(2000)]).catch(() => undefined)
+    return Promise.race([page.mainFrame.executeJavaScript(code), wait(2000)]).catch(() => undefined)
   }
 
   /** Os processos de cada conta, com as janelas que ela abriu. */

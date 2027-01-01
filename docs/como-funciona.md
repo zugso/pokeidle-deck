@@ -5,7 +5,8 @@
 **No jogo.** Os [termos do PokeIdle](https://pokeidle.io/termos) permitem ferramentas que dão acesso ao jogo e que só consultam dados. Proíbem programas que joguem, cliquem ou negociem pela pessoa, mais de 4 contas por pessoa, VPN e proxy. Por isso:
 
 - O app não altera as páginas do jogo, não clica nelas e não lê a conexão delas.
-- A única coisa consultada é o nick de quem entrou. Em login por Google ou Discord, o jogo o guarda junto da sessão: a busca acontece dentro da página, e só o nick sai dela. O token nunca.
+- Só duas coisas são consultadas: o nick de quem entrou e a lista pública de streamers. Em login por Google ou Discord, o jogo o guarda junto da sessão: a busca acontece dentro da página, e só o nick sai dela. O token nunca.
+- A lista de streamers é lida da tela, e só enquanto a pessoa está com a janela Twitch ou Kick do jogo aberta. O app não abre essas janelas por ela.
 - São no máximo 4 contas, e o app nunca configura proxy nem se disfarça de outro navegador.
 - Uma verificação de humano é sempre respondida pela pessoa.
 
@@ -23,6 +24,8 @@
 | `src/main/guard.ts`, `links.ts` | Permissões, janelas de login e links |
 | `src/main/lives/rules.ts`, `totals.ts` | O que assistir e a soma por dia. Sem Electron, fáceis de testar |
 | `src/main/lives/sites.ts` | O que muda entre Twitch e Kick |
+| `src/main/lives/partners.ts` | A lista de streamers que o jogo mostra |
+| `src/main/overlay.ts` | A camada dos menus e das perguntas |
 | `src/main/lives/lives.ts` | As páginas das lives, leituras, falhas e login |
 | `src/main/history.ts` | O que rodou e o que aconteceu, por 30 dias |
 | `src/main/updates.ts` | Procura, baixa, confere e instala versões |
@@ -38,6 +41,8 @@ Cada conta e cada site de live tem a própria partição do Electron, com login 
 - **As fotos das contas** são tiradas numa janela que existe só naquele instante, fora dos monitores. O navegador não tem imagem de uma página que nunca apareceu inteira.
 - **Sair pergunta antes** quando o jogo avisa que há uma entrada paga em uso.
 - **Quem está ao vivo** vem de uma consulta pública, sem login. Na Twitch, a miniatura só existe para quem está ao vivo. Na Kick, é a página pública do canal.
+- **Os streamers do PokeIdle** ficam guardados depois de lidos uma vez. Até lá, a Kick usa os canais conferidos em `official.ts`. Quem sai da lista do jogo sai das listas do app, menos os canais que a pessoa pôs. Um streamer que ela tirou não volta sozinho.
+- **O farm** só conta como ligado com uma conta vinculada. Desligado, o app ainda consulta quem está ao vivo, para a contagem da lateral.
 - **Um ganho de pontos** é o aumento do saldo entre duas leituras da mesma página. O primeiro saldo e uma queda precisam se repetir, para um "0" passageiro não virar ganho. Se uma raid leva a página a outro canal, nada dali conta.
 - **Um canal que falha 3 vezes** descansa 15 minutos. Falta de internet não conta como falha.
 - **A atualização** é procurada a cada 2 minutos e quando a pessoa olha para a janela. O app só abre um arquivo com o tamanho e o SHA-256 publicados, e só depois de um clique.

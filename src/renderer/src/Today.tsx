@@ -59,7 +59,7 @@ export function Today({ state, usage, run, add, show }: Shared) {
     if (hot !== null) list.current?.querySelector(".hot")?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })
   }, [hot])
 
-  if (!accounts.length && !lives.twitch.channels.length && !lives.kick.channels.length) return <Welcome add={add} compact={state.settings.compact} />
+  if (!accounts.length && !lives.twitch.signed && !lives.kick.signed) return <Welcome add={add} compact={state.settings.compact} />
   if (!day) return null
 
   const now = day.now
@@ -67,7 +67,7 @@ export function Today({ state, usage, run, add, show }: Shared) {
   const found = (key: string) => day.lanes.find((lane) => lane.key === key)
   const own: Lane[] = accounts.map((one) => ({ key: `account:${one.id}`, name: one.name, spans: found(`account:${one.id}`)?.spans ?? [] }))
   const gone = day.lanes.filter((lane) => lane.key.startsWith("account:") && !own.some((one) => one.key === lane.key))
-  const sites = (["twitch", "kick"] as const).filter((key) => lives[key].channels.length || found(key)).map((key): Lane => ({ key, name: TITLES[key], spans: found(key)?.spans ?? [] }))
+  const sites = (["twitch", "kick"] as const).filter((key) => lives[key].signed || found(key)).map((key): Lane => ({ key, name: TITLES[key], spans: found(key)?.spans ?? [] }))
   const lanes = [...own, ...gone, ...sites].filter((lane) => now !== null || lane.spans.length)
   const at = (time: number) => `${(Math.max(0, Math.min(1, (time - day.start) / (day.end - day.start))) * 100).toFixed(3)}%`
   const wide = (from: number, to: number) => `${(((to - from) / (day.end - day.start)) * 100).toFixed(3)}%`

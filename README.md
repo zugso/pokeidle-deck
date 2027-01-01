@@ -1,77 +1,176 @@
+<div align="center">
+
+<img src="build/icon.png" width="112" alt="">
+
 # Zugso Deck
 
-App de Windows para jogar PokeIdle com até 4 contas na mesma janela. É independente, sem vínculo com a equipe do jogo.
+**Até 4 contas do PokeIdle numa janela só, com farm de lives da Twitch e da Kick.**
 
-## Usar
+Gratuito, de código aberto e sem cadastro no app.
 
-1. Baixe o instalador em [Releases](https://github.com/zugso/pokeidle-deck/releases/latest). O app não tem assinatura digital: se o Windows avisar, clique em **Mais informações** e **Executar assim mesmo**.
-2. Clique em **Adicionar conta** e faça o login na página do jogo. O perfil recebe o seu nick sozinho.
-3. Clique numa conta para abrir o jogo, e escolha no topo se quer ver 1, 2 ou 4 contas de uma vez.
+[**Baixar para Windows**](https://github.com/zugso/pokeidle-deck/releases/latest) | [Como usar](#como-usar) | [Lives](#farm-de-lives) | [Dúvidas](#dúvidas) | [Desenvolver](#desenvolver)
 
-O **Dashboard**, a tela de entrada, mostra como está tudo, a última imagem de cada conta e a linha do dia: uma faixa de 24 horas por conta e por site de lives. Amarelo é queda, estrela é baú. Clique numa faixa para ver só o que aconteceu nela, e use as setas da data para os dias anteriores.
+</div>
 
-- **Congelar:** a conta vira uma foto em preto e branco, e o jogo continua rodando. Contas fora da tela já ficam assim, e dá para mudar isso em Ajustes. A foto é refeita a cada 5 minutos.
-- **Nome:** dê dois cliques nele para mudar. Apague tudo para voltar ao nick.
-- **Ordem:** arraste as contas na lateral.
-- **Memória:** cada conta mostra quantos MB usa. O total, no topo, inclui a interface, a rede e o vídeo.
-- **Atalhos:** Ctrl+1 a Ctrl+4 mostram uma conta, F5 recarrega a ativa e Ctrl+B recolhe a lateral.
-- **Fechar a janela** deixa as contas rodando na bandeja. Para encerrar, use **Sair** no ícone da bandeja.
+![Dashboard com quatro contas rodando e a linha do dia](docs/imagens/dashboard.png)
+
+<sub>As imagens usam contas e canais de exemplo, num jogo de teste.</sub>
+
+## O que ele faz
+
+- **Contas lado a lado.** Veja 1, 2 ou 4 jogos de uma vez. Cada conta tem o próprio login.
+- **Mais leve.** Contas fora da tela continuam jogando, mas deixam de ser desenhadas. O app mostra quantos MB cada uma usa.
+- **Farm de lives.** Assiste às lives da Twitch e da Kick sem som e na menor qualidade, e coleta os baús da Twitch.
+- **Streamers do PokeIdle.** Copia a lista do jogo, mostra quantos estão online e assiste a quem estiver ao vivo.
+- **Dashboard.** Mostra o que rodou no dia, as quedas, os baús e a última imagem de cada conta.
+- **Volta sozinho.** Se um jogo cai ou a internet falha, o app tenta de novo.
+- **Atualização com um clique.** Um botão aparece na lateral quando sai uma versão nova.
+
+O app **não joga por você**: não clica nem altera nada dentro do jogo. Também não compra, não vende e não resgata recompensas de canal.
+
+## Instalar
+
+1. Baixe o arquivo `zugso-deck-<versão>.exe` em [Releases](https://github.com/zugso/pokeidle-deck/releases/latest).
+2. Abra o arquivo. O app não tem assinatura digital, então o Windows pode avisar: clique em **Mais informações** e em **Executar assim mesmo**.
+
+Precisa do Windows 10 ou 11 de 64 bits. Para conferir o arquivo, compare o SHA-256 dele com o do `versao.json` da mesma versão:
+
+```powershell
+Get-FileHash .\zugso-deck-*.exe
+```
+
+## Como usar
+
+1. Clique em **Adicionar conta** e faça o login na página do próprio jogo. O perfil recebe o seu nick sozinho.
+2. Clique numa conta da lateral para abrir o jogo.
+3. No topo, escolha se quer ver 1, 2 ou 4 contas.
+
+| Para | Faça |
+|---|---|
+| Renomear uma conta | Dois cliques no nome. Apague tudo para voltar ao nick |
+| Mudar a ordem | Arraste a conta na lateral |
+| Congelar, silenciar, recarregar ou remover | Botão direito na conta, ou os três pontos |
+| Mostrar uma conta | `Ctrl+1` a `Ctrl+4` |
+| Recarregar a conta ativa | `F5` |
+| Recolher a lateral | `Ctrl+B` |
+
+- **Congelar** troca o jogo por uma foto em preto e branco. Ele continua rodando, e a foto é refeita a cada 5 minutos.
+- **Fechar a janela** deixa as contas rodando na bandeja. Para encerrar, use **Sair** no ícone da bandeja. Dá para mudar isso em Ajustes.
 - **Fechar uma conta** guarda o login. **Remover** apaga.
+- **No Dashboard**, amarelo é queda e estrela é baú. Clique numa faixa para ver só o que aconteceu nela, e use as setas da data para ver os dias anteriores.
 
-## Lives
+## Farm de lives
 
-1. Na lateral, abra **Twitch** ou **Kick** e entre na sua conta. É uma por site.
-2. Adicione canais, em ordem de prioridade. Dá para colar vários de uma vez, e arrastar para mudar. Na Kick, **Adicionar os que dão bônus** junta os canais que dão bônus do PokeIdle.
-3. Escolha quantas lives tocar ao mesmo tempo, de nenhuma a 4.
+![Tela da Kick com o histórico de pontos e os canais ao vivo](docs/imagens/lives.png)
 
-O app assiste aos primeiros de cada site que estiverem ao vivo, fora da tela, sem som e na menor qualidade que o canal oferece (160p, quando existe). Ele coleta os baús da Twitch e soma pontos, baús e tempo.
+1. Ligue o **Farm** na lateral. Sem conta vinculada, ele pede para você entrar na Twitch ou na Kick, na página do próprio site.
+2. Abra uma conta do PokeIdle e clique em **Twitch** e em **Kick** no jogo, uma vez cada. O app copia a lista de streamers para as abas certas.
+3. Em cada aba, escolha quantas lives tocar ao mesmo tempo, de nenhuma a 4. Cada uma ocupa cerca de 500 MB.
 
-- **Histórico:** os pontos de cada dia, em 7, 30 ou 90 dias. Passe o mouse numa barra para ver o dia.
-- **Abrir canal** mostra a live dentro do app, para você resgatar recompensas. O app nunca resgata sozinho.
-- **Pausar farm** fica na lateral e no ícone da bandeja.
-- Se o login expirar ou o site pedir uma verificação de humano, o farm daquele site para e você recebe um aviso.
+O app assiste aos primeiros da lista que estiverem ao vivo e troca quando uma live acaba.
 
-Assistir de forma automática pode contrariar as regras da Twitch e da Kick. O risco é de quem usa.
+- **Prioridade:** arraste os canais. Dá para adicionar os seus, vários de uma vez.
+- **Histórico:** os pontos de cada dia, em 7, 30 ou 90 dias.
+- **Recompensas:** use **Abrir canal** para ver a live dentro do app e resgatar você mesmo.
+- **Login expirado ou verificação de humano:** o farm daquele site para, e você recebe um aviso.
 
-## Atualizar
+> [!WARNING]
+> Assistir a lives de forma automática pode contrariar as regras da Twitch e da Kick. O risco é de quem usa.
 
-Quando sai uma versão nova, um botão aparece sozinho na lateral em até 2 minutos. Um clique baixa, confere o arquivo, instala e abre o app de novo, em cerca de um minuto. Nada é instalado sem esse clique.
+## Ajustes
 
-## Regras do jogo
+![Ajustes separados por setor](docs/imagens/ajustes.png)
 
-Os [termos do PokeIdle](https://pokeidle.io/termos) permitem até 4 contas por pessoa e proíbem VPN, proxy e programas que joguem por você. Por isso o app não clica nem altera nada dentro do jogo, e a única coisa que ele consulta é o seu nick. Não deixe outro app com as mesmas contas aberto junto: o limite de 4 conexões vale para a rede toda.
+## Regras do PokeIdle
 
-## Dados
+Os [termos do jogo](https://pokeidle.io/termos) permitem até 4 contas por pessoa e proíbem VPN, proxy e programas que joguem por você. O app foi feito em volta disso:
 
-Ficam só neste computador, em `%APPDATA%\Zugso Deck`: contas, canais, ajustes, logins, histórico de 30 dias, totais de 90 dias das lives e registros de 14 dias.
+- não deixa passar de 4 contas;
+- só consulta duas coisas no jogo: o seu nick e a lista pública de streamers, quando você a abre;
+- deixa qualquer verificação de humano para você responder.
+
+Não deixe outro app aberto com as mesmas contas: o limite de 4 conexões vale para a rede toda.
+
+## Privacidade
+
+Tudo fica no seu computador, em `%APPDATA%\Zugso Deck`: contas, canais, ajustes, logins, 30 dias de histórico, 90 dias de pontos e 14 dias de registros.
+
+- O app não tem servidor próprio, anúncios nem coleta de dados.
+- Você digita a senha na página do próprio site. O app não lê senhas nem tokens, e os registros não os guardam.
+- Sem contar os sites que você abre, ele só acessa a Twitch e a Kick, para saber quem está ao vivo, e o GitHub, para procurar versões novas.
+
+## Dúvidas
+
+<details>
+<summary><b>O Windows diz que o app não é reconhecido. É vírus?</b></summary>
+
+Esse aviso aparece para programas sem assinatura digital, que é paga. O código está todo aqui, e dá para gerar o instalador você mesmo com `npm run package`.
+</details>
+
+<details>
+<summary><b>Como atualizo?</b></summary>
+
+Quando sai uma versão nova, um botão aparece na lateral em até 2 minutos. Um clique baixa, confere o arquivo, instala e abre o app de novo. Nada é instalado sem esse clique.
+</details>
+
+<details>
+<summary><b>Está pesando no meu computador.</b></summary>
+
+Diminua quantas lives tocam ao mesmo tempo, que é o que mais pesa. Depois, confira em **Ajustes** se **Congelar contas fora da tela** está ligado, e feche as contas que não estiver usando.
+</details>
+
+<details>
+<summary><b>A lista de streamers não apareceu.</b></summary>
+
+Abra uma conta e clique em **Twitch** ou **Kick** dentro do jogo. O app só lê a lista enquanto ela está na tela. Confira também se **Seguir os streamers do PokeIdle** está ligado em **Ajustes**.
+</details>
+
+<details>
+<summary><b>Como desinstalo?</b></summary>
+
+Pelas configurações do Windows, em **Aplicativos**. Para apagar também os logins e o histórico, exclua a pasta `%APPDATA%\Zugso Deck`.
+</details>
 
 ## Desenvolver
 
-Precisa do Windows e do Node.js 24. Comece com `npm install`.
+Precisa do Windows e do [Node.js](https://nodejs.org) 24. O app usa Electron, React e TypeScript.
+
+```powershell
+git clone https://github.com/zugso/pokeidle-deck.git
+cd pokeidle-deck
+npm install
+npm run dev
+```
 
 | Comando | O que faz |
 |---|---|
 | `npm run dev` | Abre o app para desenvolver |
 | `npm run typecheck` e `npm test` | Confere tipos e lógica |
-| `npm run test:app` | Testa o app aberto contra um jogo de mentira |
+| `npm run test:app` | Testa o app aberto contra um jogo, uma Twitch e uma Kick de mentira |
 | `npm run package` | Gera o instalador em `dist/versoes` |
 | `npm run test:update` | Instala e atualiza de verdade um app de teste à parte |
-| `npm run publish` | Publica a versão para o botão Atualizar |
+| `npm run publish` | Publica a versão para o botão Atualizar. Só para quem mantém o projeto |
 
-### Lançar uma versão
+As partes do código e as regras que ele precisa respeitar estão em [docs/como-funciona.md](docs/como-funciona.md).
+
+<details>
+<summary><b>Lançar uma versão</b></summary>
 
 1. Aumente a versão no `package.json` e escreva `docs/versoes/<versão>.md`, um item por linha com `- `. Esse texto aparece para quem usa o app.
 2. Rode `npm run typecheck`, `npm test`, `npm run package` e os testes do app no que foi gerado.
 3. Salve no Git, envie para a `main` e rode `npm run publish`.
-
-As regras e as partes do código estão em [docs/como-funciona.md](docs/como-funciona.md).
+</details>
 
 ### Contribuir
 
-Erros e ideias são bem-vindos nas issues. Antes de enviar uma mudança, rode `npm run typecheck`, `npm test` e `npm run test:app`. Mudanças que façam o app jogar pela pessoa, passar de 4 contas, fingir presença em lives ou responder a verificações não serão aceitas.
+Erros e ideias são bem-vindos nas [issues](https://github.com/zugso/pokeidle-deck/issues). Antes de enviar uma mudança, rode `npm run typecheck`, `npm test` e `npm run test:app`.
 
-Se achar uma falha de segurança, não abra uma issue: use **Report a vulnerability**, na aba **Security** do repositório.
+Não serão aceitas mudanças que façam o app jogar pela pessoa, passar de 4 contas, fingir presença em lives ou responder a verificações de humano.
+
+Achou uma falha de segurança? Não abra uma issue: use [**Report a vulnerability**](https://github.com/zugso/pokeidle-deck/security/advisories/new).
 
 ## Licença
 
 [MIT](LICENSE). Os projetos de terceiros que o app usa estão em [LICENCAS-DE-TERCEIROS.md](LICENCAS-DE-TERCEIROS.md).
+
+O Zugso Deck é independente e não tem vínculo com o PokeIdle, a Twitch, a Kick ou os donos de Pokémon.

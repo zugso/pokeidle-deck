@@ -33,10 +33,10 @@ export const TITLES = { twitch: "Twitch", kick: "Kick" }
 
 export function describeChannel(one: Channel, farm: { paused: boolean; signed: boolean; most: number; problem: string | null }): string {
   if (one.watching) return "Assistindo"
-  if (one.live === null) return farm.paused ? "Farm pausado" : one.error ? "Sem resposta do site" : "Verificando"
+  if (one.live === null) return one.error ? "Sem resposta do site" : "Verificando"
   if (!one.live) return "Fora do ar"
   if (one.resting) return "Ao vivo, tenta de novo em alguns minutos"
-  if (farm.paused || !farm.most) return "Ao vivo, farm parado"
+  if (farm.paused || !farm.most) return "Ao vivo, farm desligado"
   if (!farm.signed) return "Ao vivo, falta entrar na conta"
   if (farm.problem) return "Ao vivo, esperando você"
   return one.error ? "Ao vivo, tentando abrir" : "Ao vivo, na fila"

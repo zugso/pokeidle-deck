@@ -10,6 +10,8 @@ import { Accounts } from "./accounts"
 import { dataFolder } from "./folder"
 import { type Frame, parseFrame, place, SMALLEST } from "./frame"
 import { History } from "./history"
+import { OFFICIAL } from "./lives/official"
+import { type Partners, readPartners } from "./lives/partners"
 import { Lives, PLATFORMS, TIMES } from "./lives/lives"
 import { sites } from "./lives/sites"
 import { Totals } from "./lives/totals"
@@ -147,10 +149,30 @@ function reveal() {
 let paused: boolean | undefined
 /** O menu da bandeja acompanha a pausa do farm. */
 function drawTray() {
-  const now = lives.state().paused
+  const now = !farming()
   if (!tray || paused === now) return
   paused = now
-  tray.setContextMenu(Menu.buildFromTemplate([{ label: `Abrir o ${NAME}`, click: reveal }, { label: now ? "Retomar o farm das lives" : "Pausar o farm das lives", click: () => lives.pause(!now) }, { type: "separator" }, { label: "Sair", click: () => app.quit() }]))
+  tray.setContextMenu(Menu.buildFromTemplate([{ label: `Abrir o ${NAME}`, click: reveal }, { label: now ? "Ligar o farm das lives" : "Desligar o farm das lives", click: () => void farm(now) }, { type: "separator" }, { label: "Sair", click: () => app.quit() }]))
+}
+
+/** O farm só está ligado de verdade com uma conta vinculada. */
+const farming = () => !lives.state().paused && lives.signed
+
+/** Liga ou desliga o farm. Sem conta, pede para vincular uma, e o farm liga sozinho depois do login. */
+async function farm(on: boolean) {
+  if (!on || lives.signed) return lives.pause(!on)
+  reveal()
+  const answer = await overlay.open({ type: "question", title: "Vincule uma conta para farmar", text: "O app assiste às lives com a sua conta da Twitch ou da Kick. Você entra na página do próprio site, e o farm liga sozinho em seguida. Depois dá para vincular a outra também.", no: "Agora não", other: "Entrar na Twitch", yes: "Entrar na Kick" })
+  if (answer) lives.signIn(answer === "other" ? "twitch" : "kick", true)
+}
+
+/** Acompanha a lista de streamers quando a pessoa a abre no jogo. */
+async function readLists() {
+  for (const one of accounts.state().accounts) {
+    if (!one.open) continue
+    const found: Partners | null = readPartners(await views.partners(one.id))
+    for (const platform of found ? lives.partners(found) : []) say(`Streamers da ${platform === "kick" ? "Kick" : "Twitch"} atualizados: ${found![platform]!.length} canais`)
+  }
 }
 
 const say = (text: string) => live()?.webContents.send("say", text)
@@ -331,6 +353,7 @@ function applySettings(patch: Partial<Settings>) {
   const before = settings
   settings = parseSettings(patch, settings)
   writeSafe(file("ajustes.json"), settings)
+  if (settings.syncChannels && !before.syncChannels) lives.follow()
   if (app.isPackaged && before.startWithWindows !== settings.startWithWindows) app.setLoginItemSettings({ openAtLogin: settings.startWithWindows, args: [HIDDEN] })
   arrange()
 }
@@ -363,14 +386,13 @@ const asks: Record<string, (...args: any[]) => unknown> = {
   },
   signIn: (platform) => lives.signIn(known(platform)),
   signOut: (platform) => lives.signOut(known(platform)),
-  addOfficial: () => lives.addOfficial(),
   setMost: (platform, most) => lives.setMost(known(platform), most),
   setExchange: (change) => lives.setExchange(change),
   addChannel: (platform, text) => lives.add(known(platform), String(text)),
   removeChannel: (platform, name) => lives.remove(known(platform), String(name)),
   placeChannel: (platform, name, to) => lives.place(known(platform), String(name), to),
   showChannel: (platform, name) => lives.show(known(platform), name === null ? null : String(name)),
-  pauseLives: (on) => lives.pause(on === true),
+  farm: (on) => void farm(on === true).catch((error: Error) => log.write(`farm: ${error.message}`)),
   update: (action) => (action === "check" ? updates.check(true) : action === "install" ? void updates.update() : action === "cancel" ? updates.cancel() : action === "seen" ? updates.seen() : undefined),
   logs: () => shell.openPath(log.folder).then(() => {}),
 }
@@ -482,6 +504,8 @@ function start() {
   lives = new Lives(readSafe(file("lives.json")), {
     sites: sites(fake),
     exchangeable: !!fake,
+    seed: fake ? [] : OFFICIAL,
+    follow: () => settings.syncChannels,
     times: fake ? { tick: 300, live: 900, stall: 1500, steady: 1200, noPoints: 2500, rest: 4000, claim: 1500, settle: 700, lower: 2000, blocked: 900, human: 60_000 } : TIMES,
     totals,
     window: live,
@@ -491,8 +515,9 @@ function start() {
       past.note({ at: Date.now(), lane: platform, kind: "call", who: text })
       warn(settings.noticeCall, platform, "Lives", text, () => openPlatform(platform))
     },
-    note: (kind, platform, channel) => {
-      past.note({ at: Date.now(), lane: platform, kind, who: channel })
+    note: (kind, platform, channel, own) => {
+      // Com dezenas de streamers na lista, cada entrada e saída encheria o Dashboard. Só os canais da pessoa contam.
+      if (own || kind === "chest") past.note({ at: Date.now(), lane: platform, kind, who: channel })
       if (kind === "live") warn(settings.noticeLive, `${platform}:${channel}`, channel, `Entrou ao vivo na ${platform === "kick" ? "Kick" : "Twitch"}.`, () => openPlatform(platform))
     },
     log: (text) => log.write(text),
@@ -539,6 +564,7 @@ function start() {
   arrange()
   void lives.start()
   setInterval(() => void readNicks(), fake ? 400 : 5_000)
+  setInterval(() => void readLists(), fake ? 400 : 2_000)
   setInterval(sendUsage, 2_000)
   setInterval(beat, fake ? 500 : 30_000)
   setInterval(() => past.flush(Date.now()), MINUTE)

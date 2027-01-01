@@ -39,6 +39,8 @@ export function Sidebar({ state, usage, run, naming, setNaming, rename, add, sho
   const [dragged, setDragged] = useState<string | null>(null)
   const [over, setOver] = useState<number | null>(null)
   const { lives, settings } = state
+  /** Sem conta vinculada não há farm, mesmo que ele esteja ligado. */
+  const farming = !lives.paused && (lives.twitch.signed || lives.kick.signed)
   const shown = state.slots.slice(0, state.layout)
   const from = state.accounts.findIndex((one) => one.id === dragged)
   const stop = () => (setDragged(null), setOver(null))
@@ -123,19 +125,18 @@ export function Sidebar({ state, usage, run, naming, setNaming, rename, add, sho
           const farm = lives[platform]
           const watching = farm.channels.filter((one) => one.watching).length
           return (
-            <button key={platform} className="row" aria-current={page === platform} title={`Lives da ${TITLES[platform]}: assistindo a ${watching}`} onClick={() => go(platform)}>
+            <button key={platform} className="row" aria-current={page === platform} title={`${TITLES[platform]}: ${farm.partners.live} de ${farm.partners.total} streamers do PokeIdle online, assistindo a ${watching}${farm.today.points ? `, +${points(farm.today.points)} pontos hoje` : ""}`} onClick={() => go(platform)}>
               <span className="lead"><Icon name={platform} />{(farm.problem || watching > 0) && <i className={`sign corner ${farm.problem ? "error" : "open"}`} />}</span>
               <span className="wide name">{TITLES[platform]}</span>
-              <span className="wide size">{farm.problem ? "Precisa de você" : farm.today.points ? `+${points(farm.today.points)}` : ""}</span>
+              <span className="wide size">{farm.problem ? "Precisa de você" : farm.partners.total ? `${farm.partners.live} online` : ""}</span>
             </button>
           )
         })}
-        {lives.twitch.channels.length + lives.kick.channels.length > 0 && (
-          <button className="row" title={lives.paused ? "Retomar o farm das lives" : "Pausar o farm das lives"} onClick={() => void run(window.deck.pauseLives(!lives.paused))}>
-            <span className="lead"><Icon name={lives.paused ? "play" : "pause"} /></span>
-            <span className="wide">{lives.paused ? "Retomar farm" : "Pausar farm"}</span>
-          </button>
-        )}
+        <button className="row" role="switch" aria-checked={farming} title={farming ? "Desligar o farm das lives" : "Ligar o farm das lives"} onClick={() => void run(window.deck.farm(!farming))}>
+          <span className="lead"><Icon name={farming ? "play" : "pause"} /></span>
+          <span className="wide name">Farm</span>
+          <i className="switch wide" />
+        </button>
       </div>
       <footer>
         {state.update.next && <UpdateRow update={state.update} run={run} />}

@@ -9,7 +9,7 @@ export type Saved = { accounts: Account[]; layout: Layout; slots: (string | null
 export type Rect = { x: number; y: number; width: number; height: number }
 export type Status = "closed" | "loading" | "open" | "error"
 export type AccountView = Account & { status: Status; error: string | null; /** Sem desenho agora, à mão ou por estar fora da grade. */ still: boolean; photo: string | null; photoAt: number | null }
-export type Settings = { closeToTray: boolean; keepAwake: boolean; startWithWindows: boolean; /** Avisos do Windows: conta que caiu, live que espera a pessoa, canal que entrou ao vivo. */ noticeFall: boolean; noticeCall: boolean; noticeLive: boolean; freezeHidden: boolean; compact: boolean }
+export type Settings = { closeToTray: boolean; keepAwake: boolean; startWithWindows: boolean; /** Avisos do Windows: conta que caiu, live que espera a pessoa, canal que entrou ao vivo. */ noticeFall: boolean; noticeCall: boolean; noticeLive: boolean; /** As listas de lives seguem os streamers do PokeIdle. */ syncChannels: boolean; freezeHidden: boolean; compact: boolean }
 export type State = { accounts: AccountView[]; layout: Layout; slots: (string | null)[]; active: number; settings: Settings; lives: Lives; update: Update }
 
 export type Platform = "twitch" | "kick"
@@ -31,6 +31,8 @@ export type Channel = {
   photo: string | null
   /** Os bônus do PokeIdle que ele dá. Vazio: nenhum. `null`: ainda não deu para saber. */
   packs: Pack[] | null
+  /** Se ele é um streamer do PokeIdle: `on` já dá bônus por pontos, `waiting` ainda não. */
+  partner: "on" | "waiting" | null
   /** `null`: ainda não deu para saber. */
   live: boolean | null
   watching: boolean
@@ -43,14 +45,14 @@ export type Channel = {
   error: string | null
   resting: boolean
 }
-export type Farm = { signed: boolean; /** Quantas lives ao mesmo tempo, de 0 a 4. */ most: number; channels: Channel[]; today: Gain; week: Gain; problem: string | null }
+export type Farm = { signed: boolean; /** Quantas lives ao mesmo tempo, de 0 a 4. */ most: number; /** Os streamers do PokeIdle, e quantos estão ao vivo. `synced`: a lista veio do jogo. */ partners: { total: number; live: number; synced: boolean }; channels: Channel[]; today: Gain; week: Gain; problem: string | null }
 export type Lives = { paused: boolean; /** A troca por bônus ainda está em prova: só aparece nos testes. */ exchangeable: boolean; exchange: Exchange; /** Horas de bônus resgatadas hoje. */ hours: number; twitch: Farm; kick: Farm; shown: { platform: Platform; name: string } | null }
 
 /** O que aparece na camada por cima de tudo: um menu no ponto do clique, ou uma pergunta no meio. */
 export type MenuIcon = "pencil" | "up" | "down" | "sound" | "muted" | "flake" | "reload" | "play" | "stop" | "close"
 export type MenuItem = { id: string; label: string; icon?: MenuIcon; /** Numa lista de escolhas, a que vale agora. */ checked?: boolean; disabled?: boolean; danger?: boolean }
 export type Menu = { type: "menu"; label: string; x: number; y: number; items: (MenuItem | "line")[] }
-export type Question = { type: "question"; title: string; text: string; yes: string; no: string; danger?: boolean }
+export type Question = { type: "question"; title: string; text: string; yes: string; no: string; /** Uma segunda resposta possível. */ other?: string; danger?: boolean }
 export type Sheet = Menu | Question
 /** Cada folha tem um número, para a resposta de uma não valer para a seguinte. */
 export type Shown = Sheet & { id: number }
@@ -92,15 +94,14 @@ export type Bridge = {
   signOut(platform: Platform): Promise<string | null>
   /** Aceita vários canais de uma vez. */
   addChannel(platform: Platform, text: string): Promise<string | null>
-  /** Junta à lista da Kick os canais que dão bônus do PokeIdle. */
-  addOfficial(): Promise<string | null>
   setMost(platform: Platform, most: number): Promise<string | null>
   setExchange(change: Partial<Exchange>): Promise<string | null>
   removeChannel(platform: Platform, name: string): Promise<string | null>
   placeChannel(platform: Platform, name: string, to: number): Promise<string | null>
   /** Mostra a página do canal dentro do app. `null` esconde de novo. */
   showChannel(platform: Platform, name: string | null): Promise<string | null>
-  pauseLives(on: boolean): Promise<string | null>
+  /** Liga ou desliga o farm. Sem nenhuma conta vinculada, pede para vincular antes. */
+  farm(on: boolean): Promise<string | null>
   /** Um atalho ou um aviso pede a tela das contas. */
   onAccounts(listener: () => void): () => void
   /** Um aviso do Windows sobre as lives pede a tela daquela plataforma. */

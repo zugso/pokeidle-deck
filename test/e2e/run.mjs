@@ -543,7 +543,7 @@ const tests = {
     await until("voltar com a internet", async () => (await watching("kick")).includes("eva"))
 
     // Pausar fecha tudo, e a pausa continua ao reabrir.
-    await ui.getByRole("button", { name: "Pausar o farm", exact: false }).or(ui.getByText("Pausar farm")).first().click()
+    await ui.getByRole("switch", { name: "Farm", exact: true }).click()
     await until("parar", async () => (await watching("kick")) + (await watching()) === "")
     const kept = (await farm()).today
     await deck.quit()
@@ -555,7 +555,7 @@ const tests = {
     assert.deepEqual((await farm()).today, kept)
     assert.equal((await farm()).signed, true)
     assert.deepEqual((await deck.state()).lives.exchange, { on: false, kind: "shiny", keep: 1500, hours: 10 })
-    await deck.ask("pauseLives", false)
+    await ui.getByRole("switch", { name: "Farm", exact: true }).click()
     await until("retomar", async () => (await watching()) === "duda,ana")
 
     // Verificação de humano: o app para e chama a pessoa.
@@ -572,6 +572,100 @@ const tests = {
     await deck.ask("signOut", "twitch")
     await until("sair", async () => !(await farm()).signed && (await watching()) === "")
     assert.deepEqual(box.leaked, [], "a consulta de quem está ao vivo foi com o login")
+    assert.deepEqual(deck.errors, [])
+    await deck.quit()
+    await game.stop()
+  },
+
+  /** A lista de streamers que o jogo mostra, e o farm sem conta vinculada. */
+  async streamers() {
+    const game = await fakeGame()
+    const { box } = game
+    for (const one of ["twitch:lia", "twitch:bia", "kick:eva"]) box.live.add(one)
+    let deck = await launch(game)
+    let { ui } = deck
+    const farm = async (platform = "twitch") => (await deck.state()).lives[platform]
+    const names = async (platform) => (await farm(platform)).channels.map((one) => one.name).join()
+    const row = (platform) => ui.locator(".side .row").filter({ hasText: platform })
+    await deck.add("Ana")
+    // A mesma marcação que o jogo usa nas janelas Twitch e Kick.
+    const show = (platform, rows) => deck.app.evaluate(({ webContents }, [platform, rows]) => {
+      const [box, css, site] = platform === "twitch" ? ["tw-corpo", "tw-canal", "https://www.twitch.tv/"] : ["kk-corpo", "kk-canal", "https://kick.com/"]
+      const html = rows.map(([name, title, live, on]) => '<a class="' + css + (live ? " ao-vivo" : "") + (on ? " com-pontos" : "") + '" href="' + site + name + '"><span class="' + css + '-nome">' + title + "</span></a>").join("")
+      const page = webContents.getAllWebContents().find((one) => /^http:..127.0.0.1:\d+.$/.test(one.getURL()))
+      return page.mainFrame.executeJavaScript("document.getElementById('" + box + "')?.remove(); document.body.insertAdjacentHTML('beforeend', " + JSON.stringify('<div id="' + box + '">' + html + "</div>") + ")")
+    }, [platform, rows])
+    const hide = () => deck.app.evaluate(({ webContents }) => webContents.getAllWebContents().find((one) => /^http:..127.0.0.1:\d+.$/.test(one.getURL())).mainFrame.executeJavaScript("document.querySelectorAll('#tw-corpo, #kk-corpo').forEach((one) => one.remove())"))
+
+    await deck.ask("addChannel", "twitch", "bia")
+    await show("twitch", [["caio", "Caio", false, false], ["Lia", "Lia TV", true, true], ["bia", "Bia", true, true], ["duda", "Duda", false, true]])
+    await show("kick", [["eva", "Eva", true, true], ["gabi", "Gabi", false, true]])
+    await until("a lista da Twitch", async () => (await names("twitch")) === "bia,lia,duda,caio")
+    await until("a lista da Kick", async () => (await names("kick")) === "eva,gabi")
+    await hide()
+    assert.deepEqual((await farm()).channels.map((one) => one.partner), ["on", "on", "on", "waiting"])
+    await row("Twitch").filter({ hasText: "2 online" }).waitFor()
+    await row("Kick").filter({ hasText: "1 online" }).waitFor()
+    box.live.add("kick:gabi")
+    await row("Kick").filter({ hasText: "2 online" }).waitFor()
+
+    // Sem conta, ligar o farm pede para vincular. Desistir deixa desligado.
+    const toggle = ui.getByRole("switch", { name: "Farm", exact: true })
+    const on = () => toggle.getAttribute("aria-checked")
+    const windows = () => deck.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)
+    assert.equal(await on(), "false")
+    await toggle.click()
+    await deck.reply("Agora não")
+    await wait(300)
+    assert.equal(await on(), "false")
+    assert.equal(await windows(), 1)
+    await deck.ask("farm", false)
+    await toggle.click()
+    if (shots) await shoot(deck, "vincular")
+    await deck.reply("Entrar na Kick")
+    await until("ligar depois do login", async () => (await on()) === "true")
+    await until("assistir a quem está ao vivo", async () => (await farm("kick")).channels.filter((one) => one.watching).length === 2)
+    assert.equal((await farm()).channels.filter((one) => one.watching).length, 0, "a Twitch não foi vinculada")
+
+    await until("a janela de login fechar", async () => (await windows()) === 1)
+    if (shots) {
+      const size = (width, height) => deck.app.evaluate(({ BrowserWindow }, [w, h]) => BrowserWindow.getAllWindows()[0].setContentSize(w, h), [width, height])
+      await size(1280, 860)
+      await row("Twitch").click()
+      await shoot(deck, "streamers")
+      await ui.getByRole("button", { name: "Ajustes" }).click()
+      await shoot(deck, "ajustes-1")
+      await ui.locator(".page").evaluate((one) => one.scrollTo(0, 9999))
+      await shoot(deck, "ajustes-2")
+      await size(960, 600)
+      await ui.locator(".page").evaluate((one) => one.scrollTo(0, 0))
+      await shoot(deck, "ajustes-pequena")
+    }
+    // Desligado, nada toca, mas a contagem continua.
+    await toggle.click()
+    await until("desligar", async () => !(await farm("kick")).channels.some((one) => one.watching))
+    box.live.delete("kick:gabi")
+    await row("Kick").filter({ hasText: "1 online" }).waitFor()
+
+    // O que a pessoa tira não volta, quem sai do jogo sai daqui, e o que ela pôs fica. Tudo isso vale ao reabrir.
+    await deck.ask("removeChannel", "twitch", "duda")
+    await show("twitch", [["lia", "Lia TV", true, true], ["duda", "Duda", false, true], ["nina", "Nina", false, true]])
+    await until("a lista nova", async () => (await names("twitch")) === "bia,lia,nina")
+    await deck.quit()
+    deck = await launch(game, deck.data)
+    ui = deck.ui
+    assert.equal(await names("twitch"), "bia,lia,nina")
+    assert.deepEqual((await farm()).partners, { total: 3, live: (await farm()).partners.live, synced: true })
+    await row("Twitch").filter({ hasText: "1 online" }).waitFor()
+
+    // Sem seguir o jogo, a lista é só da pessoa.
+    await deck.ask("settings", { syncChannels: false })
+    await until("o jogo abrir", async () => (await deck.state()).accounts[0].status === "open")
+    await show("twitch", [["lia", "Lia TV", true, true], ["otto", "Otto", false, true]])
+    await until("a contagem nova", async () => (await farm()).partners.total === 2)
+    assert.equal(await names("twitch"), "bia,lia,nina")
+    await deck.ask("settings", { syncChannels: true })
+    await until("seguir de novo", async () => (await names("twitch")) === "bia,lia,otto")
     assert.deepEqual(deck.errors, [])
     await deck.quit()
     await game.stop()
@@ -887,9 +981,9 @@ const tests = {
     await size(960, 600)
     await shoot(deck, "lives-pequena")
     await size(1280, 800)
-    await deck.ask("pauseLives", true)
+    await deck.ask("farm", false)
     await shoot(deck, "lives-pausada")
-    await deck.ask("pauseLives", false)
+    await deck.ask("farm", true)
     await ui.getByRole("button", { name: "Abrir canal" }).first().click()
     await shoot(deck, "lives-canal")
     await deck.quit()
@@ -921,6 +1015,35 @@ const tests = {
     await kick.ui.locator(".channels").first().scrollIntoViewIfNeeded()
     await shoot(kick, "kick-pequena")
     await kick.quit()
+    await game.stop()
+  },
+
+  /** As imagens do README, com canais inventados. */
+  async imagensreadme() {
+    const game = await fakeGame()
+    const names = ["Ana Joga", "Bia Live", "Caio TV", "Duda Play", "Eva Shiny", "Fabi Treina", "Gabi Captura", "Nina Farm"].map((title) => ({ title, name: title.toLowerCase().replace(" ", "_") }))
+    for (const { name } of names.slice(0, 3)) game.box.live.add(`kick:${name}`)
+    game.box.live.add("twitch:lia_ao_vivo")
+    game.box.start = 1240
+    const data = mkdtempSync(path.join(os.tmpdir(), "deck-e2e-"))
+    const days = {}
+    for (let back = 1; back < 40; back++) days[new Date(Date.now() - back * 86_400_000).toLocaleDateString("sv-SE")] = { kick: Object.fromEntries(names.slice(0, 4).map(({ name }, i) => [name, { points: Math.round((Math.abs(Math.sin(back * 1.3 + i)) * 700 + 200) / 10) * 10, chests: 0, watched: 3_600_000 * (4 - i) }])) }
+    writeFileSync(path.join(data, "totais.json"), JSON.stringify({ days }))
+    const list = (all) => all.map(({ name, title }) => ({ name, title, own: false, on: true, points: 300 + name.length * 130, readAt: Date.now() }))
+    const lia = [{ name: "lia_ao_vivo", title: "Lia ao Vivo" }, { name: "otto", title: "Otto" }]
+    writeFileSync(path.join(data, "lives.json"), JSON.stringify({ paused: false, partners: { twitch: list(lia), kick: list(names) }, twitch: list(lia), kick: list(names) }))
+    const deck = await launch(game, data)
+    await deck.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1280, 860))
+    for (const name of ["Principal", "Segunda", "Reserva"]) await deck.add(name)
+    for (const platform of ["twitch", "kick"]) await deck.ask("signIn", platform)
+    await until("assistir", async () => (await deck.state()).lives.kick.channels.filter((one) => one.watching && one.height === 160).length === 2)
+    await until("fechar os logins", () => deck.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length === 1))
+    await deck.ui.locator(".side .row").filter({ hasText: "Kick" }).click()
+    await wait(2500)
+    await shoot(deck, "lives")
+    await deck.ui.getByRole("button", { name: "Ajustes" }).click()
+    await shoot(deck, "ajustes")
+    await deck.quit()
     await game.stop()
   },
 

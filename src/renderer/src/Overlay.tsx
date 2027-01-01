@@ -51,8 +51,9 @@ function QuestionSheet({ question, answer }: { question: Question; answer: Answe
   const keep = (event: KeyboardEvent) => {
     if (!["Tab", "ArrowLeft", "ArrowRight"].includes(event.key)) return
     event.preventDefault()
-    const [no, yes] = box.current!.querySelectorAll("button")
-    ;(document.activeElement === no ? yes : no).focus()
+    const all = [...box.current!.querySelectorAll("button")]
+    const back = event.key === "ArrowLeft" || (event.key === "Tab" && event.shiftKey)
+    all.at((all.indexOf(document.activeElement as HTMLButtonElement) + (back ? -1 : 1)) % all.length)?.focus()
   }
   return (
     <div ref={box} className="question" role="alertdialog" aria-modal="true" aria-labelledby="question" aria-describedby="detail" onKeyDown={keep}>
@@ -60,6 +61,7 @@ function QuestionSheet({ question, answer }: { question: Question; answer: Answe
       <p id="detail">{question.text}</p>
       <div>
         <button onClick={() => answer(null)}>{question.no}</button>
+        {question.other && <button className="paper" onClick={() => answer("other")}>{question.other}</button>}
         <button className={question.danger ? "danger" : "paper"} onClick={() => answer("yes")}>{question.yes}</button>
       </div>
     </div>

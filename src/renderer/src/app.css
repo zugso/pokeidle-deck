@@ -110,8 +110,7 @@ button.cell.empty:hover { background: var(--plate); color: var(--white); }
 /* Telas que não são o jogo: todas começam no mesmo ponto e têm as mesmas linhas finas. */
 .page { position: fixed; inset: 48px 0 0 232px; overflow-y: auto; padding: 6px 28px 40px 20px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 .page > div { max-width: 1120px; }
-.page.narrow > div { max-width: 640px; }
-.page.lives > div { max-width: 980px; }
+.page.lives > div, .page.settings > div { max-width: 980px; }
 .page h1 { font-size: 29px; }
 
 .head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 22px; }
@@ -170,19 +169,28 @@ button.cell.empty:hover { background: var(--plate); color: var(--white); }
 
 /* Ajustes e Lives */
 .page:not(.welcome) > div > header:not(.head) { display: flex; align-items: center; justify-content: space-between; min-height: 40px; }
-.narrow > div > header button { width: 36px; padding: 0; border: 0; background: none; }
+.settings > div > header button { width: 36px; padding: 0; border: 0; background: none; }
 .page section { margin-top: 24px; }
 .page section > h2 { padding-bottom: 8px; border-bottom: 1px solid var(--line); font-size: 15px; }
-.narrow label { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 13px 0; border-bottom: 1px solid var(--hair); color: var(--white); cursor: pointer; }
-.narrow small { max-width: 56ch; margin-top: 2px; }
-.narrow dl div { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--hair); color: var(--white); }
-.narrow dd { margin: 0; color: var(--steel); font-size: 13px; }
+.page section > h2 > span { float: right; color: var(--steel); font-size: 13px; font-weight: 400; letter-spacing: 0; }
+/* Cada setor tem o nome numa coluna e as opções na outra. Chaves, botões e teclas terminam na mesma linha vertical. */
+.sector { display: grid; grid-template-columns: 196px minmax(0, 1fr); gap: 28px; padding-top: 10px; border-top: 1px solid var(--line); }
+.sector h2 { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 15px; }
+.sector h2 .icon { color: var(--steel); }
+.sector h2 + small { margin-top: -6px; padding-left: 26px; }
+.option { display: flex; align-items: center; justify-content: space-between; gap: 32px; min-height: 40px; padding: 9px 0; color: var(--white); }
+.option + .option { border-top: 1px solid var(--hair); }
+label.option { cursor: pointer; }
+.option small { max-width: 58ch; margin-top: 2px; text-wrap: pretty; }
+.option > button { width: 128px; flex: none; padding: 0 8px; font-size: 13px; }
+.keys { display: flex; align-items: center; gap: 5px; flex: none; color: var(--steel); font-size: 13px; }
+kbd { min-width: 26px; padding: 2px 7px; border: 1px solid var(--line); border-radius: 6px; background: var(--raised); color: var(--silver); font: inherit; font-size: 12.5px; text-align: center; }
 .page footer { display: grid; justify-items: start; gap: 14px; padding-top: 20px; }
 .page footer small { max-width: 72ch; }
-input[role="switch"] { appearance: none; position: relative; width: 40px; height: 23px; flex: none; border: 1px solid var(--edge); border-radius: 99px; background: var(--plate); cursor: pointer; }
-input[role="switch"]::after { content: ""; position: absolute; inset: 3px auto auto 3px; width: 15px; height: 15px; border-radius: 50%; background: var(--steel); transition: transform var(--quick); }
-input[role="switch"]:checked { border-color: #fff; background: var(--paper); }
-input[role="switch"]:checked::after { transform: translateX(17px); background: var(--ink); }
+input[role="switch"], .switch { appearance: none; position: relative; width: 40px; height: 23px; flex: none; border: 1px solid var(--edge); border-radius: 99px; background: var(--plate); cursor: pointer; }
+input[role="switch"]::after, .switch::after { content: ""; position: absolute; inset: 3px auto auto 3px; width: 15px; height: 15px; border-radius: 50%; background: var(--steel); transition: transform var(--quick); }
+input[role="switch"]:checked, [aria-checked="true"] > .switch { border-color: #fff; background: var(--paper); }
+input[role="switch"]:checked::after, [aria-checked="true"] > .switch::after { transform: translateX(17px); background: var(--ink); }
 
 .account-state { display: flex; align-items: center; gap: 8px; color: var(--steel); font-size: 13px; }
 .account-state button { min-height: 32px; margin-left: 6px; padding: 0 12px; }
@@ -267,8 +275,6 @@ input[role="switch"]:checked::after { transform: translateX(17px); background: v
 .news button { grid-area: 1 / 2 / 3 / 3; align-self: center; }
 .news li, .notes li { position: relative; max-width: 72ch; padding: 2px 0 2px 16px; }
 .news li::before, .notes li::before { content: ""; position: absolute; left: 2px; top: 11px; width: 5px; height: 5px; border-radius: 50%; background: var(--steel); }
-.version { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 13px 0; color: var(--white); }
-.narrow .version button { flex: none; }
 .notes { padding-bottom: 10px; }
 
 /* A camada por cima de tudo: menus e perguntas. */
@@ -281,11 +287,11 @@ html:has(.sheet), body:has(.sheet) { background: transparent; }
 .menu hr { height: 1px; margin: 5px 8px; border: 0; background: #3b3e48; }
 .menu .danger { color: #ff9b8f; }
 .menu .danger:focus, .menu .danger:hover:not(:disabled) { background: #4a2a28; color: #ffc9c2; }
-.question { width: min(420px, 100%); padding: 22px; border: 1px solid #3b3e48; border-radius: 14px; background: var(--plate); box-shadow: 0 24px 60px rgb(0 0 0 / 0.55); animation: rise 0.16s cubic-bezier(0.22, 1, 0.36, 1); }
+.question { width: min(440px, 100%); padding: 22px; border: 1px solid #3b3e48; border-radius: 14px; background: var(--plate); box-shadow: 0 24px 60px rgb(0 0 0 / 0.55); animation: rise 0.16s cubic-bezier(0.22, 1, 0.36, 1); }
 .question h2 { overflow-wrap: anywhere; text-wrap: balance; }
 .question p { margin-top: 8px; text-wrap: pretty; }
 .question div { display: flex; justify-content: flex-end; gap: 8px; margin-top: 22px; }
-.question button { min-height: 38px; padding: 0 16px; }
+.question button { min-height: 38px; padding: 0 16px; white-space: nowrap; }
 .question .danger { border-color: transparent; background: #c9463a; color: #fff; font-weight: 600; }
 .question .danger:hover:not(:disabled) { background: #d9564a; }
 @keyframes appear { from { opacity: 0; } }
