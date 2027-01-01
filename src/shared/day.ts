@@ -75,12 +75,13 @@ export function headline(day: Day, accounts: Pick<AccountView, "id" | "name" | "
   return { title: from === day.start ? "Tudo rodando o dia todo" : `Tudo rodando desde ${moment(from)}`, text }
 }
 
-/** Do mais novo para o mais velho. Baús seguidos do mesmo canal e avisos iguais que se repetem ficam numa linha só. */
+/** Do mais novo para o mais velho. Baús seguidos do mesmo canal, avisos iguais que se repetem e aberturas seguidas do app ficam numa linha só. */
 export function group(events: Happening[]): Row[] {
   const rows: Row[] = []
   for (const one of [...events].sort((a, b) => b.at - a.at)) {
     const last = rows.at(-1)?.events
-    if ((one.kind === "chest" || one.kind === "call") && last?.[0].kind === one.kind && last[0].lane === one.lane && last[0].who === one.who) last.push(one)
+    if (one.kind === "app" && last?.[0].kind === "app") last.push(one)
+    else if ((one.kind === "chest" || one.kind === "call") && last?.[0].kind === one.kind && last[0].lane === one.lane && last[0].who === one.who) last.push(one)
     else rows.push({ events: [one] })
   }
   return rows
@@ -104,6 +105,6 @@ export function sentence({ events }: Row, now: number | null): { strong: string;
     case "redeem":
       return { strong: "Bônus resgatado:", text: `${one.what ?? "do PokeIdle"}, com os pontos de ${one.who} ${where}` }
     case "app":
-      return { strong: "Zugso Deck aberto", text: one.who === "0" ? "sem nenhuma conta" : `com ${many(Number(one.who), "conta", "contas")}` }
+      return { strong: "Zugso Deck aberto", text: one.who === "0" ? "sem nenhuma conta" : `com ${many(Number(one.who), "conta", "contas")}${events.length > 1 ? `. Foram ${events.length} vezes desde ${clock(events.at(-1)!.at)}` : ""}` }
   }
 }

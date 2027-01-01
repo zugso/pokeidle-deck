@@ -509,7 +509,7 @@ function start() {
     sites: sites(fake),
     seed: fake ? { twitch: [], kick: [] } : OFFICIAL,
     follow: () => settings.syncChannels,
-    times: fake ? { tick: 300, live: 900, stall: 1500, steady: 1200, noPoints: 2500, rest: 4000, claim: 1500, settle: 700, lower: 2000, blocked: 900, human: 60_000, frame: 900, again: 3000, settle2: 6000 } : TIMES,
+    times: fake ? { tick: 300, live: 900, stall: 1500, steady: 1200, noPoints: 2500, rest: 4000, claim: 1500, settle: 700, lower: 2000, blocked: 900, human: 60_000, again: 3000, settle2: 6000 } : TIMES,
     totals,
     window: live,
     save: (data) => writeSafe(file("lives.json"), data),

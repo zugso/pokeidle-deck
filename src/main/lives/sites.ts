@@ -29,8 +29,6 @@ export type Site = {
   at(path: string): string
   /** `play`: volta a tocar um vídeo parado. Não vale com a pessoa olhando a página. */
   read(play: boolean): string
-  /** Tira um quadro do vídeo. */
-  frame: string
   /** Clica no baú. */
   claim?: string
   /** Guarda a menor qualidade, que vale a partir da próxima carga. Devolve \`true\` se já estava guardada. */
@@ -52,15 +50,6 @@ const reading = (at: { video: string; points: string; chest?: string; signedOut?
     signedOut: ${at.signedOut ? `!!document.querySelector(${JSON.stringify(at.signedOut)})` : "false"},
     human: /^(just a moment|um momento)/i.test(document.title),
   }
-})()`
-
-/** Um quadro pequeno do vídeo que está tocando, para a pessoa ver o que o app assiste. */
-export const frame = (video: string) => `(() => {
-  const video = document.querySelector(${JSON.stringify(video)})
-  if (!video || !video.videoWidth) return null
-  const canvas = Object.assign(document.createElement("canvas"), { width: 320, height: 180 })
-  canvas.getContext("2d").drawImage(video, 0, 0, 320, 180)
-  return canvas.toDataURL("image/jpeg", 0.7)
 })()`
 
 const CHEST = '[data-test-selector="community-points-summary"] .claimable-bonus__icon'
@@ -117,7 +106,6 @@ export function sites(fake?: string): Record<Platform, Site> {
       usual: TWITCH_PACKS,
       rewards: '[data-test-selector="copo-balance-string"]',
       read: reading({ video: "video", points: '[data-test-selector="copo-balance-string"]', chest: CHEST, signedOut: '[data-a-target="login-button"]' }),
-      frame: frame("video"),
       claim: `document.querySelector(${JSON.stringify(CHEST)})?.closest("button")?.click()`,
       lower: LOWER,
     },
@@ -148,7 +136,6 @@ export function sites(fake?: string): Record<Platform, Site> {
       },
       rewards: '[data-testid="channel-points-button"]',
       read: reading({ video: "#video-player", points: '[data-testid="channel-points-value"]', signedOut: '[data-testid="login"]' }),
-      frame: frame("#video-player"),
       prefer: `sessionStorage.getItem("stream_quality") === "160" || (sessionStorage.setItem("stream_quality", "160"), false)`,
     },
   }

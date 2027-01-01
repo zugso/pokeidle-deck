@@ -39,10 +39,9 @@ export type Channel = {
   /** O que a live está mostrando, quando o site conta. */
   topic: string | null
   viewers: number | null
-  /** Só de quem está sendo farmado: desde quando, quanto já rendeu e um quadro do vídeo que o app está tocando. */
+  /** Só de quem está sendo farmado: desde quando e quanto já rendeu. */
   since: number | null
   gained: number
-  frame: string | null
   points: number | null
   /** Quando o saldo foi lido. */
   readAt: number | null

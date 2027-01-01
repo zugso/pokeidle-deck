@@ -29,6 +29,9 @@ export function duration(milliseconds: number): string {
   return minutes < 60 ? `${minutes} min` : `${whole(Math.floor(minutes / 60))} h ${String(minutes % 60).padStart(2, "0")} min`
 }
 
+/** "menos de 1 min", "6 min": para dizer há quanto tempo. */
+export const lapse = (milliseconds: number) => (milliseconds < 60_000 ? "menos de 1 min" : duration(milliseconds))
+
 export const TITLES = { twitch: "Twitch", kick: "Kick" }
 
 export function describeChannel(one: Channel, farm: { paused: boolean; signed: boolean; most: number; problem: string | null }): string {

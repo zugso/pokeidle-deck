@@ -63,7 +63,7 @@ export function History({ platform, change, titles }: { platform: Platform; chan
       {/* Sem nenhum ponto, um gráfico vazio só ocuparia a tela. */}
       {total > 0 && (
       <div className="plot" role="img" tabIndex={0} aria-label={`Pontos por dia, últimos ${range} dias. Use as setas para ver cada dia.`} onKeyDown={move} onBlur={() => setPicked(null)} onMouseLeave={() => setPicked(null)}>
-        {[1, 0.5].map((part) => <i key={part} className="line" style={{ bottom: `${part * 100}%` }}><span>{points(top * part)}</span></i>)}
+        {[1, 0.5].map((part) => <i key={part} className="rule" style={{ bottom: `${part * 100}%` }}><span>{points(top * part)}</span></i>)}
         <div className={`bars of${range}`}>
           {days.map((one, index) => (
             <span key={one.day} className={picked === index ? "slot on" : "slot"} onMouseEnter={() => setPicked(index)}>

@@ -59,8 +59,8 @@ export function Welcome({ add, compact }: { add(): void; compact: boolean }) {
   return (
     <main className="welcome" style={{ left: area.x, top: area.y, width: area.width, height: area.height }}>
       <img src={logo} alt="" />
-      <h1>Suas contas do PokeIdle, lado a lado</h1>
-      <p>Adicione uma conta e faça o login na página do jogo. O perfil recebe o seu nick, e o login fica salvo só neste computador.</p>
+      <h1>Suas contas do PokeIdle num lugar só</h1>
+      <p>Adicione uma conta e entre na página do jogo. O login fica salvo só neste computador.</p>
       <button className="paper" onClick={add}>Adicionar conta</button>
     </main>
   )
@@ -95,7 +95,7 @@ export function Cells({ state, usage, run, naming, setNaming, rename, add }: Sha
               ) : (
                 <strong title="Dois cliques renomeiam" onDoubleClick={() => setNaming({ id: one.id, at: "cell" })}>{one.name}</strong>
               )}
-              <span className="memory" title="Memória que esta conta usa agora">{megabytes(usage.accounts[one.id])}</span>
+              <span className="memory" title="Memória que esta conta usa agora">{one.status === "open" ? megabytes(usage.accounts[one.id]) : ""}</span>
               <button aria-pressed={one.muted} title={one.muted ? "Ligar o som" : "Silenciar"} aria-label={one.muted ? "Ligar o som" : "Silenciar"} onClick={() => void run(window.deck.mute(one.id, !one.muted))}>
                 <Icon name={one.muted ? "muted" : "sound"} />
               </button>

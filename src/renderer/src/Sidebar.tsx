@@ -139,7 +139,7 @@ export function Sidebar({ state, usage, run, naming, setNaming, rename, add, sho
               {farmed.map(({ platform, one }) => (
                 <li key={platform + one.name}>
                   <button className="row" title={`${one.watching ? "Farmando" : "Abrindo"} ${one.title} na ${TITLES[platform]}`} onClick={() => go("farm")}>
-                    <span className="lead"><Face one={one} bare /></span>
+                    <span className="lead"><Face one={one} little /></span>
                     <span className="wide name">{one.title}</span>
                     <span className="wide site-mark"><Icon name={platform} /></span>
                     <span className="wide size">{one.watching ? `+${points(one.gained)}` : "..."}</span>

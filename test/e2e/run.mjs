@@ -486,8 +486,8 @@ const tests = {
     await until("pontos, baús e tempo", async () => { const { today } = await farm(); return today.points >= 120 && today.chests === 2 && today.watched > 1000 })
     await until("a menor qualidade", async () => (await farm()).channels.filter((one) => one.watching).every((one) => one.height === 160))
     // Cada live farmada mostra a imagem do vídeo, a qualidade, a memória e quanto rendeu.
-    await until("os quadros das lives", () => ui.evaluate(() => [...document.querySelectorAll(".lives-now:not(.queue) li")].filter((one) => one.querySelector(".thumb img")?.naturalWidth === 320 && /Farmando há \d+ min/.test(one.textContent) && /\+[1-9]/.test(one.textContent) && /160p[^]*[\d.]+ MB/.test(one.querySelector(".text").title)).length === 2))
-    const queue = () => ui.evaluate(() => [...document.querySelectorAll(".queue li")].map((one) => `${one.querySelector(".turn-number").textContent}:${one.querySelector(".name").textContent.toLowerCase()}`).join())
+    await until("os números das lives", () => ui.evaluate(() => [...document.querySelectorAll(".lives-now:not(.queue) li")].filter((one) => /Farmando há (menos de )?\d+ min/.test(one.textContent) && /\+[1-9]/.test(one.textContent) && /160p[^]*[\d.]+ MB/.test(one.querySelector(".text").title)).length === 2))
+    const queue = () => ui.evaluate(() => [...document.querySelectorAll(".queue li")].map((one) => `${one.querySelector(".place").textContent}:${one.querySelector(".name").textContent.toLowerCase()}`).join())
     assert.equal(await queue(), "1:duda")
     assert.deepEqual(await ui.evaluate(() => [...document.querySelectorAll(".farmed .name")].map((one) => one.textContent.toLowerCase())), ["bia", "caio"], "a lateral diz quem está sendo farmado")
 
@@ -515,14 +515,14 @@ const tests = {
     box.live.add("twitch:ana")
     await until("a fila", async () => (await queue()) === "1:ana")
     assert.equal(await watching(), "caio,duda")
-    await row("ana").getByRole("button", { name: "Farmar agora" }).click()
+    await row("ana").getByRole("button", { name: "Farmar", exact: true }).click()
     await until("furar a fila", async () => (await watching()) === "ana,caio")
     box.live.add("twitch:bia")
     await until("dois na fila", async () => (await queue()) === "1:bia,2:duda")
     await row("duda").dragTo(row("bia"))
     await until("a ordem nova", async () => (await queue()) === "1:duda,2:bia")
     assert.equal(await watching(), "ana,caio", "arrastar na fila não troca quem está na vez")
-    await row("caio").getByRole("button", { name: "Passar a vez" }).click()
+    await row("caio").getByRole("button", { name: "Pular", exact: true }).click()
     await until("o próximo entra", async () => (await watching()) === "ana,duda" && (await queue()) === "1:bia,2:caio")
     box.live.delete("twitch:bia")
     await until("sair da fila", async () => (await queue()) === "1:caio")
@@ -657,7 +657,8 @@ const tests = {
     await until("a visita ao Hugo terminar", async () => !(await channel("kick", "hugo")).watching)
     assert.deepEqual((await lives()).kick.now, ["eva"], "ninguém perdeu a vez")
     await deck.ask("removeChannel", "kick", "hugo")
-    await ui.getByText("Hoje: 3 h resgatadas").waitFor()
+    await deck.farm("Kick")
+    await ui.getByText("3 de 3 h resgatadas hoje").waitFor()
     await ui.getByRole("button", { name: "Dashboard", exact: true }).click()
     await ui.locator(".event").filter({ hasText: /Bônus resgatado: \d h de \+15% de XP, com os pontos de (Lia|Eva)/ }).first().waitFor()
 
@@ -685,7 +686,7 @@ const tests = {
     const farm = async (platform = "twitch") => (await deck.state()).lives[platform]
     const names = async (platform) => (await farm(platform)).channels.map((one) => one.name).join()
     /** O lado de um site, com a contagem de quem está online. */
-    const row = (platform) => ui.getByRole("region", { name: platform, exact: true }).locator(".site-head")
+    const row = (platform) => ui.getByRole("region", { name: platform, exact: true }).locator("header").first()
     await deck.add("Ana")
     // A mesma marcação que o jogo usa nas janelas Twitch e Kick.
     const show = (platform, rows) => deck.app.evaluate(({ webContents }, [platform, rows]) => {
@@ -905,11 +906,11 @@ const tests = {
     await until("a imagem das duas contas", () => ui.evaluate(() => document.querySelectorAll(".card .pic img").length === 2))
     assert.equal((await deck.views()).filter((one) => one.visible).length, 0, "nenhuma página por cima")
     const card = (name, at = ui) => at.locator(".card").filter({ has: at.getByText(name, { exact: true }) })
-    await card("Ana").filter({ hasText: /Rodando há \d+ min.*Sem quedas/ }).waitFor()
+    await card("Ana").filter({ hasText: /Rodando há (menos de )?\d+ min/ }).waitFor()
     await until("as barras do dia", () => ui.evaluate(() => document.querySelectorAll(".strip-day i:not(.fall)").length >= 2))
     // O farm do dia: pontos, baús e o canal que está rendendo. Um baú não enche a lista de acontecimentos.
     const site = ui.getByRole("group", { name: "Twitch", exact: true })
-    await site.filter({ hasText: /\+\d+pontos/ }).filter({ hasText: /1 baú/ }).waitFor()
+    await site.filter({ hasText: /\d+ pontos/ }).filter({ hasText: /1 baú/ }).waitFor()
     await site.locator("li").filter({ hasText: /^B?bia.*agora/i }).waitFor()
     assert.equal(await ui.locator(".event").filter({ hasText: "Baú" }).count(), 0)
 
@@ -1012,7 +1013,7 @@ const tests = {
     const { version } = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"))
     writeFileSync(path.join(deck.data, "atualizacao", "instalando.json"), JSON.stringify({ ...release, version }))
     deck = await launch(game, deck.data)
-    await deck.ui.getByRole("heading", { name: `O que mudou na versão ${version}` }).waitFor()
+    await deck.ui.getByRole("heading", { name: `Novidades da versão ${version}` }).waitFor()
     await until("a imagem da conta", () => deck.ui.evaluate(() => document.querySelectorAll(".card .pic img").length === 1))
     await shoot(deck, "novidades")
     await deck.ui.getByRole("button", { name: "Entendi" }).click()
@@ -1132,7 +1133,7 @@ const tests = {
     await side.locator(".slot").nth(60).hover()
     await shoot(kick, "kick-90")
     await kick.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(960, 600))
-    await kick.ui.locator(".site").last().scrollIntoViewIfNeeded()
+    await kick.ui.locator("#farm-kick").scrollIntoViewIfNeeded()
     await shoot(kick, "kick-pequena")
     await kick.quit()
     await game.stop()
@@ -1163,6 +1164,134 @@ const tests = {
     await shoot(deck, "lives")
     await deck.ui.getByRole("button", { name: "Ajustes" }).click()
     await shoot(deck, "ajustes")
+    await deck.quit()
+    await game.stop()
+  },
+
+  /** As medidas que valem para todas as telas: o mesmo começo, o mesmo fim, e os controles na mesma linha e altura. */
+  async alinhamento() {
+    const game = await fakeGame()
+    for (const one of ["ana", "bia", "caio"]) for (const site of ["twitch", "kick"]) game.box.live.add(`${site}:${one}`)
+    const deck = await launch(game)
+    const { ui } = deck
+    const size = (w, h) => deck.app.evaluate(({ BrowserWindow }, [w, h]) => BrowserWindow.getAllWindows()[0].setContentSize(w, h), [w, h])
+    for (const name of ["Ana", "Bia"]) await deck.add(name)
+    for (const site of ["twitch", "kick"]) {
+      await deck.ask("addChannel", site, "ana bia caio dora")
+      await deck.ask("signIn", site)
+    }
+    await until("farmar", async () => { const { lives } = await deck.state(); return lives.twitch.now.length + lives.kick.now.length === 4 })
+    await until("fechar os logins", () => deck.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length === 1))
+    const problems = []
+    const measure = (where) => ui.evaluate((where) => {
+      const bad = [], box = (one) => one.getBoundingClientRect(), all = (what, root = document) => [...root.querySelectorAll(what)].filter((one) => box(one).width > 0)
+      const same = (what, values) => new Set(values.map((one) => Math.round(one))).size > 1 && bad.push(`${where}: ${what} em ${[...new Set(values.map((one) => Math.round(one)))].join(", ")}`)
+      const page = document.querySelector(".page"), title = box(page.querySelector("h1"))
+      // Nada passa da tela para o lado, e nenhum texto de botão fica cortado.
+      if (page.scrollWidth > page.clientWidth) bad.push(`${where}: a tela rola para o lado`)
+      for (const one of all("button", page)) if (one.scrollWidth > one.clientWidth + 1 && !one.querySelector(".name") && !one.matches(".name, .card")) bad.push(`${where}: texto cortado em "${one.textContent}"`)
+      for (const one of all(".card .name, .line .text, .note-text, .page-head p", page)) if (one.scrollWidth > one.clientWidth + 1) bad.push(`${where}: "${one.textContent}" não cabe`)
+      // Botões e campos têm uma altura só.
+      same("altura dos botões", all(".page button:not(.fold, .card, .face, .sizes button), .page input:not([type=checkbox])").map((one) => box(one).height))
+      // O conteúdo começa na linha do título.
+      same("começo das partes", all(".page > div > *").map((one) => box(one).left))
+      same("fim das partes", all(".page > div > *").map((one) => box(one).right))
+      // Dentro de um painel, cada coluna das listas fica no mesmo lugar, e a última termina junto com o cabeçalho.
+      for (const panel of all(".panel")) {
+        const rows = all(".lives-now li", panel)
+        if (rows.length) for (let i = 0; i < rows[0].children.length; i++) { const column = rows.map((row) => row.children[i]).filter((one) => box(one).width > 0); same(`coluna ${i + 1} da lista`, column.map((one) => (i === 0 ? box(one).left + box(one).width / 2 : box(one)[i === 4 || i === 3 ? "right" : "left"]))) }
+        same("fim das linhas", all(".line, .fold, .lives-now li, .site-days, .event", panel).filter((one) => !one.closest(".site-day")).map((one) => box(one).right))
+      }
+      return { bad, top: Math.round(title.top + page.scrollTop), left: Math.round(title.left) }
+    }, where)
+    for (const [w, h] of [[1902, 1009], [1360, 860], [1100, 700], [960, 600]]) {
+      await size(w, h)
+      await wait(250)
+      const heads = []
+      const look = async (where) => { const { bad, ...head } = await measure(`${where} em ${w}`); problems.push(...bad); heads.push(JSON.stringify(head)) }
+      await ui.getByRole("button", { name: "Dashboard", exact: true }).click()
+      await ui.locator(".card").first().waitFor()
+      await look("Dashboard")
+      const site = await deck.farm("Kick")
+      await look("Farm")
+      for (const one of ["Pontos", "Fora do ar", "Adicionar canal"]) await deck.fold(site, one)
+      await look("Farm aberto")
+      await ui.getByRole("button", { name: "Ajustes" }).click()
+      for (const tab of ["Contas", "Farm", "Computador", "Avisos", "Atalhos", "O app"]) {
+        await ui.getByRole("tab", { name: tab }).click()
+        await look(`Ajustes, ${tab}`)
+      }
+      if (new Set(heads).size > 1) problems.push(`títulos em lugares diferentes em ${w}: ${[...new Set(heads)].join(" ")}`)
+      // Na lateral: sinais, nomes e valores nas mesmas colunas.
+      const side = await ui.evaluate(() => { const set = (what, side) => [...new Set([...document.querySelectorAll(what)].map((one) => Math.round(one.getBoundingClientRect()[side])))]; return { sinais: set(".side .lead", "left"), nomes: set(".side .row .name", "left"), valores: set(".side .row .size", "right"), linhas: set(".side .row", "height") } })
+      for (const [what, values] of Object.entries(side)) if (values.length !== 1) problems.push(`lateral em ${w}: ${what} em ${values}`)
+    }
+    assert.deepEqual(problems, [])
+    assert.deepEqual(deck.errors, [])
+    await deck.quit()
+    await game.stop()
+  },
+
+  /** Todas as telas e estados, para revisar o visual de uma vez. */
+  async imagenstelas() {
+    const game = await fakeGame()
+    const titles = ["Ana Joga", "Bia Live", "Caio TV", "Duda Play", "Eva Shiny", "Fabi Treina", "Gabi Captura", "Nina Farm", "Otto Gamer", "Rita Streams"]
+    const names = titles.map((title) => ({ title, name: title.toLowerCase().replace(" ", "_") }))
+    for (const { name } of names) game.box.official.add(name)
+    for (const site of ["twitch", "kick"]) for (const { name } of names.slice(0, 5)) game.box.live.add(`${site}:${name}`)
+    game.box.start = 90
+    const data = mkdtempSync(path.join(os.tmpdir(), "deck-e2e-"))
+    const days = {}
+    for (let back = 0; back < 40; back++) days[new Date(Date.now() - back * 86_400_000).toLocaleDateString("sv-SE")] = Object.fromEntries(["twitch", "kick"].map((site, k) => [site, Object.fromEntries(names.slice(0, 4).map(({ name }, i) => [name, { points: Math.round((Math.abs(Math.sin(back * 1.3 + i + k)) * 700 + 200) / 10) * 10, chests: k ? 0 : 2, watched: 3_600_000 * (4 - i) }]))]))
+    writeFileSync(path.join(data, "totais.json"), JSON.stringify({ days }))
+    const list = names.map(({ name, title }) => ({ name, title, own: false, on: true, points: 100 + name.length * 130, readAt: Date.now() }))
+    writeFileSync(path.join(data, "lives.json"), JSON.stringify({ paused: false, partners: { twitch: list, kick: list }, twitch: list, kick: list }))
+    mkdirSync(path.join(data, "atualizacao"), { recursive: true })
+    const deck = await launch(game, data)
+    const { ui } = deck
+    const size = (w, h) => deck.app.evaluate(({ BrowserWindow }, [w, h]) => BrowserWindow.getAllWindows()[0].setContentSize(w, h), [w, h])
+    await size(1902, 1009)
+    await shoot(deck, "00-boas-vindas")
+    await deck.farm("Kick")
+    await shoot(deck, "01-farm-sem-conta")
+    const ids = []
+    for (const name of ["Principal", "Segunda", "Reserva"]) ids.push((await deck.add(name)).id)
+    for (const site of ["twitch", "kick"]) await deck.ask("signIn", site)
+    await until("assistir", async () => { const { lives } = await deck.state(); return [lives.twitch, lives.kick].every((one) => one.channels.filter((one) => one.watching && one.height === 160).length === 2) })
+    await until("fechar os logins", () => deck.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length === 1))
+    await wait(3000)
+    for (const [w, h, tag] of [[1902, 1009, "g"], [1180, 760, "m"], [960, 600, "p"]]) {
+      await size(w, h)
+      await ui.getByRole("button", { name: "Dashboard", exact: true }).click()
+      await shoot(deck, `${tag}-10-dashboard`)
+      const site = await deck.farm("Kick")
+      await shoot(deck, `${tag}-20-farm`)
+      for (const one of ["Pontos", "Fora do ar", "Adicionar canal"]) await deck.fold(site, one)
+      await shoot(deck, `${tag}-21-farm-aberto`)
+      await ui.getByRole("button", { name: "Ajustes" }).click()
+      for (const tab of ["Contas", "Farm", "Computador", "Avisos", "Atalhos", "O app"]) {
+        await ui.getByRole("tab", { name: tab }).click()
+        await shoot(deck, `${tag}-30-ajustes-${tab.replace(" ", "-")}`)
+      }
+      await ui.getByRole("button", { name: /^Principal,/ }).click()
+      await deck.ask("layout", 4)
+      await shoot(deck, `${tag}-40-contas`)
+    }
+    await size(1344, 821)
+    await ui.getByRole("button", { name: "Opções de Segunda na grade" }).click()
+    await (await deck.layer()).getByRole("menu").waitFor()
+    await shoot(deck, "50-menu")
+    await (await deck.layer()).getByRole("menuitem", { name: "Remover" }).click()
+    await shoot(deck, "51-pergunta")
+    await deck.reply("Cancelar")
+    await deck.ask("open", ids[1])
+    await deck.pick("Segunda", "Fechar")
+    await deck.ask("farm", false)
+    await shoot(deck, "52-conta-fechada")
+    await deck.farm("Kick")
+    await shoot(deck, "53-farm-desligado")
+    await deck.ask("settings", { compact: true })
+    await shoot(deck, "54-recolhida")
     await deck.quit()
     await game.stop()
   },

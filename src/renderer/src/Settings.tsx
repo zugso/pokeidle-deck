@@ -2,6 +2,7 @@ import { Fragment, type KeyboardEvent, type ReactNode, useEffect, useRef, useSta
 import type { Settings, State } from "../../shared/types"
 import type { Run } from "./App"
 import { Icon, type IconName } from "./Icon"
+import { Head, Switch } from "./ui"
 import { TITLES } from "./words"
 
 const KEYS: [string, string[][]][] = [
@@ -22,8 +23,8 @@ const TABS: { id: Tab; icon: IconName; title: string }[] = [
 
 /** Uma linha com um botão no lugar da chave. */
 const Line = ({ title, text, children }: { title: ReactNode; text: ReactNode; children: ReactNode }) => (
-  <div className="option">
-    <span>
+  <div className="line">
+    <span className="text">
       {title}
       <small>{text}</small>
     </span>
@@ -46,23 +47,22 @@ export function SettingsPage({ state, run, close }: { state: State; run: Run; cl
   }
   useEffect(() => title.current?.focus(), [])
   const option = (key: keyof Settings, title: string, text: string) => (
-    <label className="option">
-      <span>
+    <label className="line">
+      <span className="text">
         {title}
         <small>{text}</small>
       </span>
-      <input type="checkbox" role="switch" checked={state.settings[key]} onChange={(event) => void run(window.deck.settings({ [key]: event.target.checked }))} />
+      <Switch on={state.settings[key]} turn={(on) => void run(window.deck.settings({ [key]: on }))} />
     </label>
   )
   return (
     <main className="page settings" onKeyDown={(event) => event.key === "Escape" && close()}>
       <div>
-        <header>
-          <h1 ref={title} tabIndex={-1}>Ajustes</h1>
-          <button aria-label="Fechar os ajustes" title="Fechar (Esc)" onClick={close}>
+        <Head title="Ajustes" text="Cada mudança vale na hora." focus={title}>
+          <button className="bare" aria-label="Fechar os ajustes" title="Fechar (Esc)" onClick={close}>
             <Icon name="close" />
           </button>
-        </header>
+        </Head>
         <div className="tabs" role="tablist" aria-label="Ajustes" onKeyDown={turn}>
           {TABS.map((one) => (
             <button key={one.id} id={`tab-${one.id}`} role="tab" aria-selected={tab === one.id} aria-controls="tab" tabIndex={tab === one.id ? 0 : -1} onClick={() => setTab(one.id)}>
@@ -72,7 +72,7 @@ export function SettingsPage({ state, run, close }: { state: State; run: Run; cl
             </button>
           ))}
         </div>
-        <div className="options" id="tab" role="tabpanel" aria-labelledby={`tab-${tab}`}>
+        <div className="panel options" id="tab" role="tabpanel" aria-labelledby={`tab-${tab}`}>
           {tab === "accounts" && (
             <>
               {option("freezeHidden", "Congelar contas fora da tela", "O jogo continua rodando, mas para de ser desenhado. Poupa a placa de vídeo.")}
@@ -108,8 +108,8 @@ export function SettingsPage({ state, run, close }: { state: State; run: Run; cl
           {tab === "keys" && (
             <>
               {KEYS.map(([text, groups]) => (
-                <div className="option" key={text}>
-                  <span>{text}</span>
+                <div className="line" key={text}>
+                  <span className="text">{text}</span>
                   <span className="keys">
                     {groups.map((keys, i) => (
                       <Fragment key={keys.join()}>
@@ -143,8 +143,8 @@ export function SettingsPage({ state, run, close }: { state: State; run: Run; cl
               </Line>
             </>
           )}
-          {tab === "app" && <p className="about">App independente, sem vínculo com a equipe do PokeIdle. Contas e logins ficam só neste computador.</p>}
         </div>
+          {tab === "app" && <p className="foot">App independente, sem vínculo com a equipe do PokeIdle. Contas e logins ficam só neste computador.</p>}
       </div>
     </main>
   )

@@ -16,13 +16,12 @@ const PACKS = 30 * 60_000
 const PROFILE = 24 * 3_600_000
 /** Só fotos dos próprios sites aparecem na interface. */
 const PHOTO = /^https:\/\/(files\.kick\.com|static-cdn\.jtvnw\.net)\//
-const FRAME = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]{100,90000}$/
 const EXCHANGE: Exchange = { on: false, kind: "xp", keep: 0, hours: 10 }
 const SIZE = { x: 0, y: 0, width: 1280, height: 720 }
 const PAGE = { sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false, backgroundThrottling: false, focusOnNavigation: false, autoplayPolicy: "no-user-gesture-required" } as const
 
 /** Tempos em milissegundos. Nos testes, são mais curtos. */
-export const TIMES = { tick: 10_000, live: 60_000, stall: 60_000, steady: 60_000, noPoints: 120_000, rest: 900_000, claim: 90_000, settle: 12_000, lower: 300_000, blocked: 45_000, human: 1_800_000, frame: 45_000, /** Depois de um resgate que falhou. */ again: 3_600_000, /** Até o saldo novo aparecer. */ settle2: 45_000 }
+export const TIMES = { tick: 10_000, live: 60_000, stall: 60_000, steady: 60_000, noPoints: 120_000, rest: 900_000, claim: 90_000, settle: 12_000, lower: 300_000, blocked: 45_000, human: 1_800_000, /** Depois de um resgate que falhou. */ again: 3_600_000, /** Até o saldo novo aparecer. */ settle2: 45_000 }
 /** Falhas seguidas até a troca se desligar: o site pode ter mudado. */
 const GIVE_UP = 3
 
@@ -49,8 +48,6 @@ type Page = {
   /** O que esta página rendeu: desde quando, e quantos pontos. */
   startedAt: number | null
   gained: number
-  frame: string | null
-  frameAt: number
   /** Desde quando o site pede login ou verificação. */
   blockedAt: number | null
 }
@@ -185,7 +182,7 @@ export class Lives {
       channels: this.#channels[platform].map((one) => {
         const page = this.#pages.get(`${platform}:${one.name}`)
         const partner = this.#partner(platform, one.name)
-        return { name: one.name, partner: partner ? (partner.on ? "on" : "waiting") : null, title: one.title, photo: one.photo, packs: one.packs, live: one.live, watching: !!page && page.since !== null, topic: one.live ? one.topic : null, viewers: one.live ? one.viewers : null, since: page?.startedAt ?? null, gained: page?.gained ?? 0, frame: page?.frame ?? null, points: one.points, readAt: one.readAt, today: this.on.totals.sum(platform, 1, now, one.name).points, height: page?.height || null, error: one.doubts >= 3 ? "O site não respondeu se o canal está ao vivo." : one.error, resting: one.restUntil > now }
+        return { name: one.name, partner: partner ? (partner.on ? "on" : "waiting") : null, title: one.title, photo: one.photo, packs: one.packs, live: one.live, watching: !!page && page.since !== null, topic: one.live ? one.topic : null, viewers: one.live ? one.viewers : null, since: page?.startedAt ?? null, gained: page?.gained ?? 0, points: one.points, readAt: one.readAt, today: this.on.totals.sum(platform, 1, now, one.name).points, height: page?.height || null, error: one.doubts >= 3 ? "O site não respondeu se o canal está ao vivo." : one.error, resting: one.restUntil > now }
       }),
     })
     return { paused: this.#paused, exchange: this.#exchange, refused: this.#refused, hours: this.#hoursToday(now), twitch: farm("twitch"), kick: farm("kick"), shown: this.#shown }
@@ -521,7 +518,7 @@ export class Lives {
     if (old) return old
     const now = Date.now()
     const view = new WebContentsView({ webPreferences: { ...PAGE, session: this.#session(platform) } })
-    const page: Page = { platform, name, view, movedAt: now, since: null, time: 0, tickAt: now, height: null, claimedAt: null, preferredAt: null, loweredAt: null, low: null, points: null, candidate: null, pointsAt: now, blockedAt: null, startedAt: null, gained: 0, frame: null, frameAt: 0 }
+    const page: Page = { platform, name, view, movedAt: now, since: null, time: 0, tickAt: now, height: null, claimedAt: null, preferredAt: null, loweredAt: null, low: null, points: null, candidate: null, pointsAt: now, blockedAt: null, startedAt: null, gained: 0 }
     this.#pages.set(key, page)
     view.setBounds(SIZE)
     view.setBackgroundColor("#191919")
@@ -742,11 +739,6 @@ export class Lives {
       if (page.since === null) page.pointsAt = now
       page.since ??= now
       page.startedAt ??= now
-      if (now - page.frameAt > times.frame) {
-        page.frameAt = now
-        const frame = await this.#run(web, site.frame)
-        if (typeof frame === "string" && FRAME.test(frame)) page.frame = frame
-      }
       page.movedAt = now
       if (now - page.since >= times.steady) {
         channel.fails = 0

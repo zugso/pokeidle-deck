@@ -151,6 +151,12 @@ describe("frases", () => {
     expect(rows.map((row) => row.events.length)).toEqual([1, 3])
     expect(sentence(rows[1], at(12)).text).toBe("A Kick pediu uma verificação de humano. O aviso se repete desde 01:00.")
   })
+  it("junta aberturas seguidas do app", () => {
+    const opened = (minute: number) => ({ kind: "app" as const, lane: "app", who: "4", at: at(10, minute) })
+    const rows = group([opened(1), opened(5), { ...fall(), at: at(10, 20) }, opened(50)])
+    expect(rows.map((row) => row.events.length)).toEqual([1, 1, 2])
+    expect(sentence(rows[2], null)).toEqual({ strong: "Zugso Deck aberto", text: "com 4 contas. Foram 2 vezes desde 10:01" })
+  })
   it("conta cada acontecimento", () => {
     const say = (event: Day["events"][number], now: number | null = at(12)) => Object.values(sentence({ events: [event] }, now)).join(" ")
     expect(say(fall(at(11, 27)))).toBe("A ficou sem conexão e voltou em 3 minutos")
