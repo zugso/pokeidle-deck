@@ -42,17 +42,26 @@ function Exchanger({ exchange, hours, refused, run }: { exchange: Exchange; hour
   const save = () => set({ keep: Number(keep.replace(/\D/g, "")) || 0 })
   return (
     <section className="panel exchange" aria-label="Resgate automático">
-      <div className="line">
-        <Switch label="Resgatar bônus do PokeIdle" on={exchange.on} turn={(on) => set({ on })} />
-        <span className="text">
-          Resgate automático
-          <small className={refused ? "why" : undefined}>{refused ?? (exchange.on ? `${hours} de ${exchange.hours} h resgatadas hoje` : "Troca os pontos dos canais por bônus no PokeIdle")}</small>
-        </span>
-        <div className={exchange.on ? "fields" : "fields off"}>
-          <span>Bônus <Choice label="Qual bônus" value={exchange.kind} options={(Object.keys(BONUS) as Bonus[]).map((id) => ({ id, label: BONUS[id] }))} pick={(kind) => set({ kind: kind as Bonus })} /></span>
-          <label>Guardar por canal <input aria-label="Pontos para guardar em cada canal" inputMode="numeric" value={keep} onChange={(event) => setKeep(event.target.value)} onBlur={save} onKeyDown={(event) => event.key === "Enter" && save()} /></label>
-          <span>Limite por dia <Choice label="Limite por dia" value={String(exchange.hours)} options={[...new Set([...HOURS, exchange.hours])].sort((a, b) => a - b).map((one) => ({ id: String(one), label: `${one} h` }))} pick={(hours) => set({ hours: Number(hours) })} /></span>
+      <header>
+        <h2>Resgate automático</h2>
+        <span className={refused ? "note-text why" : "note-text"}>{refused ?? (exchange.on ? `${hours} de ${exchange.hours} h resgatadas hoje` : "Troca os pontos dos canais por bônus no PokeIdle")}</span>
+        <div className="side-actions">
+          <Switch label="Resgatar bônus do PokeIdle" on={exchange.on} turn={(on) => set({ on })} />
         </div>
+      </header>
+      <div className={exchange.on ? "fields" : "fields off"}>
+        <span className="exchange-field">
+          <span className="exchange-label">Bônus</span>
+          <Choice label="Qual bônus" value={exchange.kind} options={(Object.keys(BONUS) as Bonus[]).map((id) => ({ id, label: BONUS[id] }))} pick={(kind) => set({ kind: kind as Bonus })} />
+        </span>
+        <label className="exchange-field">
+          <span className="exchange-label">Guardar por canal</span>
+          <input aria-label="Pontos para guardar em cada canal" inputMode="numeric" value={keep} onChange={(event) => setKeep(event.target.value)} onBlur={save} onKeyDown={(event) => event.key === "Enter" && save()} />
+        </label>
+        <span className="exchange-field">
+          <span className="exchange-label">Limite por dia</span>
+          <Choice label="Limite por dia" value={String(exchange.hours)} options={[...new Set([...HOURS, exchange.hours])].sort((a, b) => a - b).map((one) => ({ id: String(one), label: `${one} h` }))} pick={(hours) => set({ hours: Number(hours) })} />
+        </span>
       </div>
     </section>
   )

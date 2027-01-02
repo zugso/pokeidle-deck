@@ -18,13 +18,20 @@ export const redeem = (open: string, { title, cost }: Pick<Pack, "title" | "cost
   const title = ${JSON.stringify(title)}, cost = ${JSON.stringify(String(cost))}
   const priced = (text) => plain(text).replace(/(\\d)[.,\\s](?=\\d{3}(\\D|$))/g, "$1")
   const all = () => [...document.querySelectorAll("button, [role=button]")]
-  // O preço fica no botão, e o nome nele ou logo abaixo. No chat o nome aparece sem um botão com o preço.
+  // Na Twitch o nome da recompensa às vezes não está no texto do botão, e sim no aria-label, no title ou no alt do ícone.
+  const labels = (box) => {
+    const out = [box.getAttribute("aria-label"), box.getAttribute("title")]
+    for (const img of box.querySelectorAll("img[alt]")) out.push(img.getAttribute("alt"))
+    return out.filter(Boolean).map(plain)
+  }
+  const named = (text) => plain(priced(text).replace(cost, " ")) === title
+  // O preço fica no botão, e o nome nele, nos atributos ou logo abaixo. No chat o nome aparece sem um botão com o preço.
   const find = () => {
     for (const button of all()) {
       if (!new RegExp("(^|\\\\D)" + cost + "(\\\\D|$)").test(priced(button.textContent))) continue
       for (let box = button, up = 0; box && up < 4; box = box.parentElement, up++) {
         if (box !== button && box.querySelectorAll("button, [role=button]").length > 1) break
-        if (plain(priced(box.textContent).replace(cost, " ")) === title) return button
+        if (named(box.textContent) || labels(box).some(named)) return button
       }
     }
   }
@@ -34,7 +41,10 @@ export const redeem = (open: string, { title, cost }: Pick<Pack, "title" | "cost
       if (found) return found
     }
   }
-  const seen = () => all().map((one) => plain(one.textContent)).filter((text) => /\\d|resgat|desbloque|unlock|redeem|claim/i.test(text)).slice(-12).map((text) => text.slice(0, 50))
+  const seen = () => all().map((one) => {
+    const parts = [plain(one.textContent), ...labels(one)]
+    return [...new Set(parts.filter(Boolean))].join(" / ")
+  }).filter((text) => /\\d|resgat|desbloque|unlock|redeem|claim/i.test(text)).slice(-12).map((text) => text.slice(0, 80))
   if (!find()) {
     const points = document.querySelector(${JSON.stringify(open)})
     const button = points?.closest("button") ?? points?.querySelector("button") ?? points
@@ -52,7 +62,7 @@ export const redeem = (open: string, { title, cost }: Pick<Pack, "title" | "cost
   reward.click()
   const confirm = await until(() => all().find((one) => {
     if (before.has(one) || one.disabled || one.getAttribute("aria-disabled") === "true") return false
-    const text = priced(one.textContent)
+    const text = plain(priced([one.textContent, one.getAttribute("aria-label"), one.getAttribute("title")].filter(Boolean).join(" ")))
     if (/necess|needed|ating|faltam|insuf/i.test(text)) return false
     return /^(resgatar|desbloquear|unlock|redeem|claim)/i.test(text) || (new RegExp("(^|\\\\D)" + cost + "(\\\\D|$)").test(text) && text.length < 30)
   }), 6000)

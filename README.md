@@ -24,7 +24,7 @@ Gratuito, de código aberto e sem cadastro no app.
 - **Streamers do PokeIdle.** Copia a lista do jogo, mostra quantos estão online e assiste a quem estiver ao vivo.
 - **Dashboard.** Mostra como está cada conta, quanto ela jogou no dia, se caiu e quanto o farm rendeu.
 - **Resgate automático.** Troca os pontos dos canais pelo bônus do PokeIdle que você escolher.
-- **Preços dos Pokémon.** Importa as planilhas de vendas exportadas do jogo e sugere quanto vale cada Pokémon, com faixa e chance de acerto.
+- **Precificar Pokémon.** Copie a ficha do jogo e veja o preço sugerido: Shiny pela tabela da staff, em gemas; os outros pelas vendas parecidas do Mercado, em ouro e em gemas.
 - **Volta sozinho.** Se um jogo cai ou a internet falha, o app tenta de novo.
 - **Atualização com um clique.** Um botão aparece na lateral quando sai uma versão nova.
 
@@ -65,13 +65,14 @@ Get-FileHash .\zugso-deck-*.exe
 - **Fechar uma conta** guarda o login. **Remover** apaga.
 - **No Dashboard**, a barra de cada conta mostra o dia: claro é rodando, amarelo é queda. Use as setas da data para ver os dias anteriores.
 
-## Preços dos Pokémon
+## Precificar Pokémon
 
-1. Na lateral, abra **Preços**.
-2. No jogo, abra a Tabela de preços, escolha **Pokémon** e **Gemas** e exporte. A planilha baixada por uma das contas entra sozinha no app; as que você já tinha dá para escolher em **Importar planilhas**.
-3. Depois de 500 vendas, o app aprende com elas e mostra o preço sugerido para cada Pokémon, uma faixa com as vendas parecidas e a chance de o preço ficar a até 25% do que alguém paga.
+1. Na lateral, abra **Precificar**.
+2. Copie a ficha do Pokémon no jogo, do nome até "Stats-base", e cole no campo **Ficha do jogo**. Os campos de espécie, Shiny, nível, potência, qualidade e IVs são preenchidos sozinhos; também dá para preencher tudo à mão.
+3. **Shiny:** o preço sai na hora pela tabela da staff, em gemas, com a conta linha por linha, a faixa de flutuação e a nota na evolução final (veja de onde ela veio).
+4. **Não Shiny:** o app compara com as vendas parecidas dos últimos 30 dias registradas no Mercado do PokeIdle Guide e mostra a mediana em ouro e em gemas, a faixa e as vendas mais recentes. Sem a ficha completa, dá para digitar a nota do Pokémon.
 
-Os nicks das planilhas ficam de fora, e nada é pedido ao jogo: o cálculo usa só o que você exportou.
+A conta é feita no seu computador. Para os não Shiny, o app só baixa o índice e o arquivo público de vendas daquela espécie em `pokeidleguide.io`; para os Shiny, não consulta nada.
 
 ## Farm de lives
 
@@ -109,7 +110,7 @@ Tudo fica no seu computador, em `%APPDATA%\Zugso Deck`: contas, canais, ajustes,
 
 - O app não tem servidor próprio, anúncios nem coleta de dados.
 - Você digita a senha na página do próprio site. O app não lê senhas nem tokens, e os registros não os guardam.
-- Sem contar os sites que você abre, ele só acessa a Twitch e a Kick, para saber quem está ao vivo, e o GitHub, para procurar versões novas.
+- Sem contar os sites que você abre, ele só acessa a Twitch e a Kick, para saber quem está ao vivo, o PokeIdle Guide, para baixar as vendas públicas do Mercado quando você precifica um Pokémon que não é Shiny, e o GitHub, para procurar versões novas. Nada das suas contas é enviado nesses pedidos.
 
 ## Dúvidas
 

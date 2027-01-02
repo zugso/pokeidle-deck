@@ -10,9 +10,27 @@ const HTML = `<!doctype html><title>Jogo</title><body style="margin:0;background
 export async function fakeGame(port = 0) {
   const players = new Map()
   const { box, handle } = streams()
+  /** O Mercado do PokeIdle Guide de mentira: o índice e um arquivo de vendas por espécie. */
+  const mercado = { indice: null, arquivos: {}, quebrado: false, pedidos: [] }
   const server = http.createServer((ask, answer) => {
     const url = new URL(ask.url, "http://x")
     if (handle(url, ask, answer)) return
+    if (url.pathname.startsWith("/data/mercado-precos/")) {
+      mercado.pedidos.push(url.pathname + url.search)
+      const json = (value, code = 200) => answer.writeHead(code, { "content-type": "application/json; charset=utf-8" }).end(typeof value === "string" ? value : JSON.stringify(value))
+      const html = (code) => answer.writeHead(code, { "content-type": "text/html; charset=utf-8" }).end("não")
+      if (url.pathname === "/data/mercado-precos/indice.json") {
+        if (mercado.quebrado) return json("{quebrado")
+        if (!mercado.indice) return html(404)
+        return json(mercado.indice)
+      }
+      const file = /^\/data\/mercado-precos\/([^/]+)\.json$/.exec(url.pathname)?.[1]
+      if (!file) return html(404)
+      if (mercado.quebrado) return json("{quebrado")
+      const vendas = mercado.arquivos[file]
+      if (!vendas) return html(404)
+      return json({ vendas })
+    }
     const who = /quem=(\w+)/.exec(ask.headers.cookie ?? "")?.[1]
     if (url.pathname === "/ping") {
       if (who) players.set(who, { n: +url.searchParams.get("n"), frames: +url.searchParams.get("f"), at: Date.now() })
@@ -27,5 +45,5 @@ export async function fakeGame(port = 0) {
   })
   await new Promise((done) => server.listen(port, "127.0.0.1", done))
   const at = server.address().port
-  return { url: `http://127.0.0.1:${at}/`, port: at, players, server, box, stop: () => new Promise((done) => (server.close(done), server.closeAllConnections())) }
+  return { url: `http://127.0.0.1:${at}/`, port: at, players, server, box, mercado, stop: () => new Promise((done) => (server.close(done), server.closeAllConnections())) }
 }

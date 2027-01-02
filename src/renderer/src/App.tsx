@@ -3,7 +3,7 @@ import type { Layout, State, Usage } from "../../shared/types"
 import { Cells } from "./Cells"
 import { Icon, type IconName } from "./Icon"
 import { FarmPage } from "./Lives"
-import { PricesPage } from "./Prices"
+import { PrecificarPage } from "./Precificar"
 import { SettingsPage } from "./Settings"
 import { Sidebar } from "./Sidebar"
 import { Today } from "./Today"
@@ -15,7 +15,7 @@ const LAYOUTS: { size: Layout; icon: IconName; label: string }[] = [
   { size: 4, icon: "four", label: "Ver 4 contas" },
 ]
 
-export type Page = "today" | "accounts" | "settings" | "farm" | "prices"
+export type Page = "today" | "accounts" | "settings" | "farm" | "precificar"
 type Message = { text: string; problem: boolean } | null
 
 export type Run = (asked: Promise<string | null>) => Promise<void>
@@ -124,8 +124,8 @@ export function App() {
         <SettingsPage state={state} run={run} close={back} />
       ) : page === "accounts" ? (
         <Cells {...shared} />
-      ) : page === "prices" ? (
-        <PricesPage state={state} run={run} />
+      ) : page === "precificar" ? (
+        <PrecificarPage />
       ) : (
         <FarmPage state={state} usage={usage} run={run} />
       )}

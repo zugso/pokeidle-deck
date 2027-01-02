@@ -17,6 +17,37 @@ const electron = path.join(root, "node_modules/electron/dist/electron.exe")
 process.env.DECK_UPDATE_URL ??= "http://127.0.0.1:59999"
 const wait = (ms) => new Promise((done) => setTimeout(done, ms))
 const shots = process.env.DECK_SHOTS
+/** A ficha da página de Charizard shiny, como o jogo mostra. */
+const FICHA_CHARIZARD = [
+  "✨ Shiny Charizard +12",
+  "Nv 1.234",
+  "FIRE",
+  "FLYING",
+  "FIRE",
+  "Shiny",
+  "Potência",
+  "P3",
+  "Qualidade",
+  "1,8",
+  "HP", "4.500", "IV 19",
+  "ATK", "5.100", "IV 19",
+  "DEF", "3.900", "IV 30",
+  "SP.ATK", "6.200", "IV 25",
+  "SP.DEF", "4.000", "IV 16",
+  "SPD", "5.300", "IV 32",
+  "Stats-base da espécie",
+].join("\n")
+/** Vendas de mentira do Mercado: Pikachu em ouro e em gemas, para a tela Precificar ter o que mostrar. */
+function mercadoDeMentira(game) {
+  const minuto = Math.floor(Date.now() / 60_000)
+  const pikachu = [
+    ...Array.from({ length: 9 }, (_, i) => [60, 5.4, 3, 96, 1.2, 900 + i * 120, i % 3 === 0 ? "g" : "o", minuto - i * 40]),
+    ...Array.from({ length: 6 }, (_, i) => [60, 5.09, 3, 90, 1.15, 500 + i * 90, "o", minuto - 500 - i * 60]),
+  ]
+  const bulbasaur = Array.from({ length: 8 }, (_, i) => [60, 4.5, 2, 84, 1.1, 2000 + i * 100, i % 4 === 0 ? "g" : "o", minuto - i])
+  game.mercado.indice = { ate: Date.now() - 3_600_000, dias: 30, limite: 3000, especies: { pikachu: "Pikachu", bulbasaur: "Bulbasaur" } }
+  game.mercado.arquivos = { pikachu, bulbasaur }
+}
 
 async function until(what, check, ms = 12_000) {
   const end = Date.now() + ms
@@ -29,7 +60,7 @@ async function until(what, check, ms = 12_000) {
 }
 
 async function launch(game, data = mkdtempSync(path.join(os.tmpdir(), "deck-e2e-")), extra = []) {
-  const env = { ...process.env, DECK_GAME_URL: game.url, DECK_USER_DATA: data }
+  const env = { ...process.env, DECK_GAME_URL: game.url, DECK_USER_DATA: data, DECK_MERCADO_URL: game.url }
   delete env.ELECTRON_RUN_AS_NODE
   const app = await _electron.launch({ executablePath: exe ?? electron, args: [...(exe ? [] : [root]), ...extra, "--disable-features=CalculateNativeWinOcclusion"], env })
   const ui = await until("a interface abrir", () => app.windows().find((one) => /index\.html#?$/.test(one.url())))
@@ -156,41 +187,69 @@ const tests = {
 
   async precos() {
     const game = await fakeGame()
-    const data = mkdtempSync(path.join(os.tmpdir(), "deck-e2e-"))
-    const sales = Array.from({ length: 500 }, (_, i) => {
-      const at = `2027-01-${String((i % 28) + 1).padStart(2, "0")} ${String(Math.floor(i / 28)).padStart(2, "0")}:00`
-      const price = 20 + (i % 20) * 5 + (i % 2 ? 10 : 0)
-      const level = 50 + (i % 20)
-      const shiny = i % 7 === 0
-      return [at, i % 2 ? "Pikachu" : "Bulbasaur", price, level, shiny ? 1 : 0, 0.8, 90 + (i % 10) * 3, 1 + (i % 5), 0.7].join("|")
-    })
-    writeFileSync(path.join(data, "precos.json"), JSON.stringify({ hit: null, sales }))
-    const deck = await launch(game, data)
-    await until("o modelo de preços ficar pronto", async () => (await deck.state()).prices.step === "ready", 20_000)
-    const prices = (await deck.state()).prices
-    assert.equal(prices.sales, 500)
-    assert.equal(prices.to, "2027-01-28 16:00")
-    assert.ok(prices.hit !== null)
+    const { mercado } = game
+    const ate = Date.now() - 60_000
+    const minuto = Math.floor(ate / 60_000)
+    // As vendas do Mercado: da mais nova para a mais velha, como no arquivo do site.
+    const pikachu = [
+      ...Array.from({ length: 7 }, (_, i) => [60, 5, 3, 90, 1.2, 1000 + i * 100, "o", minuto - i]),
+      ...Array.from({ length: 5 }, (_, i) => [60, 5, 3, 90, 1.2, 500 + i * 100, "g", minuto - 7 - i]),
+    ]
+    const bulbasaur = Array.from({ length: 8 }, (_, i) => [60, 4.5, 2, 84, 1.1, 2000 + i * 100, i % 4 === 0 ? "g" : "o", minuto - i])
+    mercado.indice = { ate, dias: 30, limite: 3000, especies: { pikachu: "Pikachu", bulbasaur: "Bulbasaur", squirtle: "Squirtle" } }
+    mercado.arquivos = { pikachu, bulbasaur, squirtle: [] }
 
-    const asked = { name: "Pikachu", shiny: false, level: 60, nota: 0.8, iv: 96, power: 3, quality: 0.7 }
-    const quote = await deck.ask("quote", asked)
-    assert.ok(quote && quote.price >= 2 && quote.low <= quote.price && quote.price <= quote.high)
-    assert.ok(quote.chance >= 0 && quote.chance <= 1)
-    assert.equal(quote.similar.length, 5)
+    const deck = await launch(game)
+    const { ui } = deck
+    await ui.locator(".side").getByRole("button", { name: "Precificar", exact: true }).click()
+    await ui.getByRole("heading", { name: "Precificar", exact: true }).waitFor()
 
-    await deck.ui.locator(".side").getByRole("button", { name: /^Preços/ }).click()
-    await deck.ui.getByRole("heading", { name: "Preços", exact: true }).waitFor()
-    await deck.ui.getByLabel("Pokémon", { exact: true }).fill("Pikachu")
-    await deck.ui.getByLabel("Nível", { exact: true }).fill("60")
-    await deck.ui.getByLabel("Nota", { exact: true }).fill("0,8")
-    await deck.ui.getByLabel("IV total", { exact: true }).fill("96")
-    await deck.ui.getByLabel("Potência", { exact: true }).fill("3")
-    await deck.ui.getByLabel("Qualidade", { exact: true }).fill("0,7")
-    await deck.ui.getByRole("button", { name: "Calcular preço", exact: true }).click()
-    await deck.ui.locator(".quote .price b").waitFor()
-    assert.match(await deck.ui.locator(".quote .price b").textContent(), /\d/)
-    await deck.ui.locator(".sales li").first().waitFor()
-    assert.equal(await deck.ui.locator(".sales li").count(), 5)
+    // Shiny: colar a ficha preenche os campos e a conta sai pela tabela da staff, linha por linha.
+    await ui.getByLabel("Ficha do jogo", { exact: true }).fill(FICHA_CHARIZARD)
+    await ui.getByText(/^Lido: Charizard ✨/).waitFor()
+    assert.equal(await ui.getByLabel("Espécie", { exact: true }).inputValue(), "Charizard")
+    assert.equal(await ui.getByLabel("Nível", { exact: true }).inputValue(), "1234")
+    assert.equal(await ui.getByLabel("Qualidade", { exact: true }).inputValue(), "1,8")
+    assert.equal(await ui.getByLabel("IV de HP", { exact: true }).inputValue(), "19")
+    await ui.locator(".prec-total b").waitFor()
+    assert.equal(await ui.locator(".prec-total b").textContent(), "46,7k")
+    assert.equal(await ui.locator(".prec-modo").textContent(), "Nota agora 7,773 · na evolução final 8,044, como Mega Charizard X.")
+    assert.equal(await ui.locator(".prec-tabela tbody tr").count(), 7)
+    await ui.getByText("De onde veio a nota na evolução final").click()
+    await ui.getByText(/Mega Charizard X: 8,044/).waitFor()
+    assert.equal(await ui.locator(".prec-opcoes li").count(), 3)
+
+    // Não Shiny: as vendas vêm do Mercado pelo processo principal e a conta compara as parecidas.
+    await ui.getByLabel("Espécie", { exact: true }).fill("Pikachu")
+    await ui.getByRole("checkbox", { name: /^Shiny/ }).uncheck()
+    await ui.getByLabel("Nível", { exact: true }).fill("60")
+    await ui.getByLabel("Nota do Pokémon", { exact: true }).fill("5")
+    await ui.getByRole("heading", { name: "Pikachu", exact: true }).waitFor()
+    await ui.getByText(/Nota 5,000, digitada, nível 60\. Comparado com 12 vendas de nota parecida \(±8%\) e nível de 10 a 110, entre as 12 vendas da espécie\./).waitFor()
+    assert.equal(await ui.locator(".prec-moedas .prec-cartao").count(), 2)
+    assert.match(await ui.locator(".prec-moedas").textContent(), /Em ouro.*mediana de 7 vendas.*Em gemas.*mediana de 5 vendas/s)
+    assert.equal(await ui.locator(".prec-tabela tbody tr").count(), 10)
+    await ui.getByText("As 10 vendas parecidas mais recentes, de 12.").waitFor()
+    assert.match(await ui.locator(".prec-rodape").textContent(), /12 vendas.*até as 3\.000 vendas.*30 dias/)
+    assert.ok(mercado.pedidos.some((one) => one.startsWith("/data/mercado-precos/pikachu.json?v=")))
+
+    // Vendas quebradas: avisa e deixa tentar de novo; ao voltar, a resposta boa aparece.
+    mercado.quebrado = true
+    await ui.getByLabel("Espécie", { exact: true }).fill("Bulbasaur")
+    await ui.getByText("O arquivo de vendas do Mercado veio quebrado. Sem as vendas, não há com o que comparar.").waitFor()
+    mercado.quebrado = false
+    await ui.getByRole("button", { name: "Tentar de novo", exact: true }).click()
+    await ui.getByRole("heading", { name: "Bulbasaur", exact: true }).waitFor()
+    await ui.locator(".prec-moedas .prec-cartao").first().waitFor()
+
+    // Espécie sem vendas no período.
+    await ui.getByLabel("Espécie", { exact: true }).fill("Squirtle")
+    await ui.getByText(/Nenhuma venda de Squirtle \(sem ser Shiny\) no Mercado nos últimos 30 dias\./).waitFor()
+
+    // Nome que não existe no catálogo.
+    await ui.getByLabel("Espécie", { exact: true }).fill("Pokemon Inexistente")
+    await ui.getByText(/Não achei Pokemon Inexistente no catálogo do jogo\./).waitFor()
+
     assert.deepEqual(deck.errors, [])
     await deck.quit()
     await game.stop()
@@ -1223,6 +1282,7 @@ const tests = {
   /** As medidas que valem para todas as telas: o mesmo começo, o mesmo fim, e os controles na mesma linha e altura. */
   async alinhamento() {
     const game = await fakeGame()
+    mercadoDeMentira(game)
     for (const one of ["ana", "bia", "caio"]) for (const site of ["twitch", "kick"]) game.box.live.add(`${site}:${one}`)
     const deck = await launch(game)
     const { ui } = deck
@@ -1268,6 +1328,17 @@ const tests = {
       await look("Farm")
       for (const one of ["Pontos", "Fora do ar", "Adicionar canal"]) await deck.fold(site, one)
       await look("Farm aberto")
+      await ui.getByRole("button", { name: "Precificar", exact: true }).click()
+      await ui.getByLabel("Ficha do jogo", { exact: true }).fill(FICHA_CHARIZARD)
+      await ui.locator(".prec-total b").waitFor()
+      await look("Precificar Shiny")
+      await ui.getByLabel("Espécie", { exact: true }).fill("Pikachu")
+      if (await ui.getByRole("checkbox", { name: /^Shiny/ }).isChecked()) await ui.getByRole("checkbox", { name: /^Shiny/ }).uncheck()
+      await ui.getByLabel("Nível", { exact: true }).fill("60")
+      await ui.getByLabel("Nota do Pokémon", { exact: true }).fill("5")
+      await ui.getByRole("heading", { name: "Pikachu", exact: true }).waitFor()
+      await ui.locator(".prec-moedas .prec-cartao").first().waitFor()
+      await look("Precificar Mercado")
       await ui.getByRole("button", { name: "Ajustes" }).click()
       for (const tab of ["Contas", "Farm", "Computador", "Avisos", "Atalhos", "O app"]) {
         await ui.getByRole("tab", { name: tab }).click()
@@ -1292,6 +1363,7 @@ const tests = {
     for (const { name } of names) game.box.official.add(name)
     for (const site of ["twitch", "kick"]) for (const { name } of names.slice(0, 5)) game.box.live.add(`${site}:${name}`)
     game.box.start = 90
+    mercadoDeMentira(game)
     const data = mkdtempSync(path.join(os.tmpdir(), "deck-e2e-"))
     const days = {}
     for (let back = 0; back < 40; back++) days[new Date(Date.now() - back * 86_400_000).toLocaleDateString("sv-SE")] = Object.fromEntries(["twitch", "kick"].map((site, k) => [site, Object.fromEntries(names.slice(0, 4).map(({ name }, i) => [name, { points: Math.round((Math.abs(Math.sin(back * 1.3 + i + k)) * 700 + 200) / 10) * 10, chests: k ? 0 : 2, watched: 3_600_000 * (4 - i) }]))]))
@@ -1320,6 +1392,18 @@ const tests = {
       await shoot(deck, `${tag}-20-farm`)
       for (const one of ["Pontos", "Fora do ar", "Adicionar canal"]) await deck.fold(site, one)
       await shoot(deck, `${tag}-21-farm-aberto`)
+      await ui.getByRole("button", { name: "Precificar", exact: true }).click()
+      await ui.getByLabel("Ficha do jogo", { exact: true }).fill(FICHA_CHARIZARD)
+      await ui.getByText(/^Lido: Charizard ✨/).waitFor()
+      await ui.locator(".prec-total b").waitFor()
+      await shoot(deck, `${tag}-25-precificar-shiny`)
+      await ui.getByLabel("Espécie", { exact: true }).fill("Pikachu")
+      if (await ui.getByRole("checkbox", { name: /^Shiny/ }).isChecked()) await ui.getByRole("checkbox", { name: /^Shiny/ }).uncheck()
+      await ui.getByLabel("Nível", { exact: true }).fill("60")
+      await ui.getByLabel("Nota do Pokémon", { exact: true }).fill("5")
+      await ui.getByRole("heading", { name: "Pikachu", exact: true }).waitFor()
+      await ui.locator(".prec-moedas .prec-cartao").first().waitFor()
+      await shoot(deck, `${tag}-26-precificar-mercado`)
       await ui.getByRole("button", { name: "Ajustes" }).click()
       for (const tab of ["Contas", "Farm", "Computador", "Avisos", "Atalhos", "O app"]) {
         await ui.getByRole("tab", { name: tab }).click()

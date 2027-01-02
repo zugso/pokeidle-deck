@@ -66,10 +66,9 @@ export function Sidebar({ state, usage, run, naming, setNaming, rename, add, sho
           <span className="lead"><Icon name="dashboard" /></span>
           <span className="wide">Dashboard</span>
         </button>
-        <button className="row" aria-current={page === "prices"} title="Preços dos Pokémon nas planilhas exportadas do jogo" onClick={() => go("prices")}>
+        <button className="row" aria-current={page === "precificar"} title="Quanto vale um Pokémon: tabela dos Shiny e vendas do Mercado" onClick={() => go("precificar")}>
           <span className="lead"><Icon name="tag" /></span>
-          <span className="wide name">Preços</span>
-          <span className="wide size">{state.prices.step === "empty" ? "Sem planilhas" : state.prices.step === "few" ? `${state.prices.sales}/${state.prices.enough}` : state.prices.step === "learning" ? "Calculando" : state.prices.step === "failed" ? "Sem cálculo" : `${state.prices.sales} vendas`}</span>
+          <span className="wide name">Precificar</span>
         </button>
         <button className="row" aria-current={page === "farm"} title={farming ? `Assistindo ${farmed.length} de ${online} streamers online` : "O farm está desligado"} onClick={() => go("farm")}>
           <span className="lead"><Icon name={farming ? "play" : "pause"} />{(stuck || farmed.length > 0) && <i className={`sign corner ${stuck ? "error" : "open"}`} />}</span>

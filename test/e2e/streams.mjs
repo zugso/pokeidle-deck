@@ -5,11 +5,11 @@ setInterval(() => { pen.fillStyle = "hsl(" + (Date.now() / 20 % 360) + " 60% 40%
 const video = document.querySelector("video"); video.muted = true; video.srcObject = canvas.captureStream(25); video.play();`
 
 /** A janela de recompensas, como nos dois sites: uma lista com preço e nome, depois os detalhes e o botão final. O gasto fica guardado, como no site. */
-const SHOP = (name, box, { per, intro, unit }) => `
+const SHOP = (name, box, { per, intro, unit, alt }) => `
 const chat = document.createElement("div"); chat.innerHTML = '<button>fulano</button> resgatou <b>Bônus +15% XP PokeIdle</b> ${per}'; document.body.append(chat);
 const shop = document.createElement("div"); document.body.append(shop);
 const packs = [["+10% XP no LoL Idle", ${per}], ["Bônus +15% XP PokeIdle (3h)", ${per * 3}], ["Bônus +15% XP PokeIdle", ${per}], ["Bônus de +15% Capture Boost", 500]];
-const shelf = () => { shop.innerHTML = packs.map(([title, cost]) => '<div><div><button>' + cost.toLocaleString("pt-BR") + '</button></div><p>' + title + '</p></div>').join("") + "<button>Fechar</button>"; [...shop.querySelectorAll("div > div > button")].forEach((one, i) => one.onclick = () => detail(...packs[i])) };
+const shelf = () => { shop.innerHTML = packs.map(([title, cost]) => '<div><div><button>' + cost.toLocaleString("pt-BR") + '</button></div><p>' + (${alt} ? '<img alt="' + title + '" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">' : title) + '</p></div>').join("") + "<button>Fechar</button>"; [...shop.querySelectorAll("div > div > button")].forEach((one, i) => one.onclick = () => detail(...packs[i])) };
 const detail = (title, cost) => setTimeout(() => { shop.innerHTML = '<button>&lt;</button><h3>' + title + '</h3><button ' + (points < cost ? "disabled" : "") + '>' + (points < cost ? "${unit} necessário" : "Resgatar") + '</button>'; shop.querySelector("h3 + button").onclick = () => { fetch("/${name.site}/resgate?c=${name.channel}&t=" + encodeURIComponent(title)); if (${!box.stuck.has(name.channel)}) points -= cost; localStorage["p${name.channel}"] = points } }, 200);
 const openShop = () => { if (shop.innerHTML) return shop.innerHTML = ""; if (${intro} && !localStorage.intro) { shop.innerHTML = "<button>Comece agora mesmo!</button>"; shop.firstChild.onclick = () => { localStorage.intro = 1; shelf() } } else shelf() };`
 
@@ -17,7 +17,7 @@ const twitch = (name, box) => `<!doctype html><title>${name} - Twitch</title><bo
 <div data-test-selector="community-points-summary"><div data-test-selector="bits-balance-string"><span>0</span></div><button id="open"><div data-test-selector="copo-balance-string"><span id="p"></span></div></button><span id="chest"></span></div>
 <button data-a-target="player-settings-button">Engrenagem</button><div id="menu"></div>
 <script>${VIDEO("+(localStorage.q || 720)")}
-let points = +(localStorage["p${name}"] ?? ${box.start}); ${SHOP({ site: "twitch", channel: name }, box, { per: 300, intro: true, unit: "300 Saldo" })} document.getElementById("open").onclick = openShop; const draw = () => p.textContent = points > 9999 ? (points / 1000).toFixed(1).replace(".", ",") + " mil" : points; draw();
+let points = +(localStorage["p${name}"] ?? ${box.start}); ${SHOP({ site: "twitch", channel: name }, box, { per: 300, intro: true, unit: "300 Saldo", alt: true })} document.getElementById("open").onclick = openShop; const draw = () => p.textContent = points > 9999 ? (points / 1000).toFixed(1).replace(".", ",") + " mil" : points; draw();
 setInterval(() => { if (!video.paused && !window.stuck) { points += 10; draw() } }, 500);
 const chest = () => { document.getElementById("chest").innerHTML = '<button aria-label="Resgatar Bônus"><i class="claimable-bonus__icon">baú</i></button>'; document.querySelector("#chest button").onclick = () => { document.getElementById("chest").innerHTML = ""; points += 50; draw() } }; setTimeout(chest, 900);
 document.querySelector('[data-a-target="player-settings-button"]').onclick = () => { menu.innerHTML = menu.innerHTML ? "" : '<button data-a-target="player-settings-menu-item-quality">Qualidade</button>'; if (menu.firstChild) menu.firstChild.onclick = () => { menu.innerHTML = ["Automática", "720p", "160p"].map((q) => '<div data-a-target="player-settings-submenu-quality-option"><input type="radio" name="q" value="' + (parseInt(q) || 720) + '">' + q + '</div>').join(""); for (const one of menu.querySelectorAll("input")) one.onclick = () => { localStorage.q = one.value; canvas.height = +one.value } } }
@@ -26,7 +26,7 @@ document.querySelector('[data-a-target="player-settings-button"]').onclick = () 
 const kick = (name, box) => `<!doctype html><title>${name} - Kick</title><body style="margin:0;background:#0b0e0f;color:#fff;font:16px sans-serif;padding:20px"><h1>${name}</h1><video></video><video id="video-player" width="480" height="270" autoplay muted></video>
 ${box.out ? '<button data-testid="login">Entrar</button>' : ""}${box.noPoints || box.out ? "" : '<button data-testid="channel-points-button"><span data-testid="channel-points-value"></span></button>'}
 <script>${VIDEO('+(sessionStorage.stream_quality || 720)').replace('querySelector("video")', 'querySelector("#video-player")')}
-let points = +(localStorage["p${name}"] ?? ${box.start}); const value = document.querySelector('[data-testid="channel-points-value"]'); if (value) { ${SHOP({ site: "kick", channel: name }, box, { per: 200, intro: false, unit: "pontos" })} document.querySelector('[data-testid="channel-points-button"]').onclick = openShop; value.textContent = points; setInterval(() => { if (!video.paused) value.textContent = points += 10 }, 500) }</script>`
+let points = +(localStorage["p${name}"] ?? ${box.start}); const value = document.querySelector('[data-testid="channel-points-value"]'); if (value) { ${SHOP({ site: "kick", channel: name }, box, { per: 200, intro: false, unit: "pontos", alt: false })} document.querySelector('[data-testid="channel-points-button"]').onclick = openShop; value.textContent = points; setInterval(() => { if (!video.paused) value.textContent = points += 10 }, 500) }</script>`
 
 const login = (cookie) => `<!doctype html><title>Entrar</title><body style="background:#222;color:#fff;font:20px sans-serif;padding:40px">Entrando...<script>setTimeout(() => document.cookie = "${cookie}=x; path=/; max-age=99999", 400)</script>`
 

@@ -25,7 +25,7 @@ i { font-style: normal; }
 ::selection { background: var(--silver); color: var(--ink); }
 :focus-visible { outline: 2px solid var(--white); outline-offset: 1px; }
 
-button, input { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
 button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); font-size: 13px; white-space: nowrap; cursor: pointer; transition: background-color var(--quick), color var(--quick), border-color var(--quick); }
 button:hover:not(:disabled) { background: #2e3039; color: var(--white); }
 button:active:not(:disabled) { background: #1c1e24; }
@@ -37,6 +37,8 @@ button.bare { width: 32px; margin-right: -8px; padding: 0; border: 0; background
 button.bare:hover:not(:disabled) { background: var(--raised); }
 input:not([type="checkbox"]) { height: 32px; min-width: 0; padding: 0 10px; border: 1px solid var(--edge); border-radius: 8px; background: var(--ink); color: var(--white); font-size: 13px; caret-color: var(--white); user-select: text; }
 input::placeholder { color: var(--steel); opacity: 1; }
+select:not([multiple]) { height: 32px; min-width: 0; padding: 0 8px; border: 1px solid var(--edge); border-radius: 8px; background: var(--ink); color: var(--white); font-size: 13px; }
+input[type="checkbox"] { accent-color: var(--silver); }
 .choice { gap: 4px; padding: 0 8px 0 12px; }
 input[role="switch"] { appearance: none; position: relative; width: 40px; height: 24px; flex: none; border: 1px solid var(--edge); border-radius: 99px; background: var(--ground); cursor: pointer; }
 input[role="switch"]::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--steel); transition: transform var(--quick); }
@@ -138,11 +140,11 @@ button.cell.empty:hover { background: var(--plate); color: var(--white); }
 /* Toda tela que não é o jogo: o mesmo começo, o mesmo fim e o mesmo espaço entre os painéis. */
 .page { position: fixed; inset: 48px 0 0 232px; padding: 8px 8px 24px 24px; overflow-y: auto; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 .page > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; max-width: 1640px; }
-.page-head { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: 52px; }
+.page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; min-height: 52px; }
 .page-head > div:first-child { min-width: 0; }
 .page-head h1 { overflow-wrap: anywhere; }
-.page-head p { color: var(--steel); }
-.page-head > :not(:first-child) { flex: none; }
+.page-head p { max-width: 110ch; color: var(--steel); text-wrap: pretty; }
+.page-head > :not(:first-child) { flex: none; align-self: center; }
 .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
 
 /* Painel: cabeçalho de 48, linhas separadas por um fio, e tudo encosta nas mesmas duas bordas. */
@@ -199,11 +201,13 @@ button.card:hover:not(:disabled) { border-color: #4a4d59; background: var(--plat
 .event strong { color: var(--white); font-weight: 500; }
 
 /* Farm */
-.exchange .fields { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
-.exchange .fields label, .exchange .fields > span { display: flex; align-items: center; gap: 8px; color: var(--steel); font-size: 13px; }
-.exchange input:not([type="checkbox"]) { width: 72px; text-align: right; }
-.exchange .line { flex-wrap: wrap; row-gap: 8px; }
-.exchange .line > .text { min-width: 240px; }
+.exchange .fields { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; padding: 12px 0 16px; }
+.exchange-field { display: grid; flex: 0 1 170px; gap: 6px; min-width: 0; }
+.exchange-field:first-child { flex-basis: 280px; }
+.exchange-field:last-child { flex-basis: 150px; }
+.exchange-label { color: var(--steel); font-size: 12px; line-height: 16px; }
+.exchange input:not([type="checkbox"]) { width: 100%; text-align: right; }
+.exchange .choice { justify-content: space-between; width: 100%; }
 .exchange .off { opacity: 0.55; }
 .lives-now li { position: relative; display: grid; grid-template-columns: 16px 36px minmax(0, 1fr) 56px 88px 72px 24px; align-items: center; gap: 12px; min-height: 52px; border-top: 1px solid var(--hair); }
 .lives-now.first li:first-child { border-top: 0; }
@@ -239,7 +243,7 @@ button.card:hover:not(:disabled) { border-color: #4a4d59; background: var(--plat
   .lives-now .won { display: none; }
   .optional { display: none; }
 }
-@container (max-width: 640px) { .site-days { grid-template-columns: minmax(0, 1fr); gap: 0; } .site-day + .site-day { border-top: 1px solid var(--line); } }
+@container (max-width: 640px) { .site-days { grid-template-columns: minmax(0, 1fr); gap: 0; } .site-day + .site-day { border-top: 1px solid var(--line); } .exchange .fields { flex-direction: column; align-items: stretch; } .exchange-field, .exchange-field:first-child, .exchange-field:last-child { flex-basis: auto; } }
 
 /* Histórico de pontos: uma série só, sem legenda. O dia escolhido aparece na linha de cima, e nada cobre as barras. */
 .history header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; min-height: 40px; }
@@ -262,35 +266,67 @@ button.card:hover:not(:disabled) { border-color: #4a4d59; background: var(--plat
 .ranking { color: var(--steel); font-size: 13px; }
 .ranking strong { color: var(--silver); font-weight: 500; }
 
-/* Preços: o que as planilhas já ensinaram, a pergunta e a resposta com vendas parecidas. */
-.price-status { display: grid; gap: 8px; padding: 16px 0; }
-.price-status p { color: var(--silver); text-wrap: pretty; }
-.meter { height: 6px; max-width: 320px; border-radius: 3px; overflow: hidden; background: var(--raised); }
-.meter i { display: block; height: 100%; background: var(--paper); transition: width var(--quick); }
-.price-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; padding: 16px 0; }
-.price-form label { display: flex; flex-direction: column; gap: 6px; min-width: 0; color: var(--steel); font-size: 13px; }
-.price-form input:not([type="checkbox"]) { width: 100%; }
-.price-form .name-field { grid-column: span 2; }
-.price-form .shiny-field { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; }
-.price-form .actions { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
-.price-form .actions small { flex: 1; min-width: 180px; }
-.price-form .actions button[type="submit"] { min-width: 132px; }
-.price-form .problem { flex-basis: 100%; }
-.quote { padding: 16px 0 4px; }
-.quote .price { display: flex; align-items: baseline; gap: 8px; }
-.quote .price b { color: var(--white); font-size: 32px; line-height: 36px; font-weight: 600; letter-spacing: -0.03em; }
-.quote .price span { color: var(--steel); }
-.quote p { margin-top: 6px; color: var(--silver); text-wrap: pretty; }
-.quote p strong { color: var(--white); font-weight: 600; }
-.quote .hint { color: var(--steel); font-size: 13px; }
-.quote .label { margin-top: 16px; }
-.quote .sales { padding-bottom: 8px; }
-.sales li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--hair); }
-.sales .text { display: grid; min-width: 0; }
-.sales .name { color: var(--white); font-weight: 500; }
-.sales small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sales b { color: var(--white); font-weight: 500; white-space: nowrap; }
-@container (max-width: 560px) { .price-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Precificar: a ficha e os campos à esquerda, a conta linha por linha ou as vendas do Mercado à direita. */
+.prec-layout { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 16px; align-items: start; }
+.prec-form { padding: 16px; }
+.prec-campo { display: grid; gap: 6px; margin-bottom: 12px; }
+.prec-campo > label { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; color: var(--steel); font-size: 13px; line-height: 18px; }
+.prec-campo > label small { display: inline; font-size: 12px; }
+.prec-campo input, .prec-campo select, .prec-campo textarea { width: 100%; }
+.prec-campo textarea { min-height: 96px; padding: 8px 10px; border: 1px solid var(--edge); border-radius: 8px; background: var(--ink); color: var(--white); font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; resize: vertical; caret-color: var(--white); user-select: text; }
+.prec-campo textarea::placeholder { color: var(--steel); opacity: 1; }
+.prec-ficha-aviso { color: var(--steel); font-size: 12px; line-height: 17px; text-wrap: pretty; }
+.prec-ficha-aviso.ok { color: var(--ok); }
+.prec-ficha-aviso.erro { color: #ff9b8f; }
+.prec-check { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; color: var(--silver); font-size: 13px; cursor: pointer; }
+.prec-check small { display: inline; font-size: 12px; }
+.prec-check input[type="checkbox"] { width: 15px; height: 15px; flex: none; }
+.prec-grade { display: grid; gap: 12px; }
+.prec-grade-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.prec-grade .prec-campo { margin-bottom: 0; }
+.prec-grade + .prec-campo { margin-top: 12px; }
+.prec-ivs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 10px; }
+.prec-iv { display: grid; gap: 4px; }
+.prec-iv span { color: var(--steel); font-size: 11px; line-height: 14px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.prec-saida { min-width: 0; }
+.prec-vazio { display: grid; place-items: center; min-height: 160px; padding: 40px 20px; border: 1px dashed var(--line); border-radius: 12px; color: var(--steel); text-align: center; text-wrap: pretty; }
+.prec-vazio b { color: var(--silver); }
+.prec-cabecalho h2 { font-size: 20px; line-height: 26px; font-weight: 600; letter-spacing: -0.02em; }
+.prec-modo { margin-top: 4px; color: var(--steel); font-size: 13px; line-height: 18px; text-wrap: pretty; }
+.prec-modo b { color: var(--white); font-weight: 600; }
+.prec-alerta { margin: 12px 0 0; color: var(--warn); font-size: 13px; line-height: 18px; text-wrap: pretty; }
+.prec-cartao { padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--ground); }
+.prec-preco { margin: 14px 0; }
+.prec-cartao.prec-preco small { color: var(--steel); font-size: 11px; line-height: 14px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.prec-total { display: flex; align-items: baseline; gap: 8px; margin: 4px 0 6px; }
+.prec-total b { color: var(--white); font-size: 34px; line-height: 38px; font-weight: 600; letter-spacing: -0.03em; }
+.prec-total span { color: var(--steel); font-size: 14px; }
+.prec-faixa { color: var(--silver); font-size: 13px; line-height: 18px; text-wrap: pretty; }
+.prec-faixa b { color: var(--white); font-weight: 600; }
+.prec-faixa span { color: var(--steel); font-size: 12px; }
+.prec-tabela { border: 1px solid var(--line); border-radius: 12px; background: var(--plate); overflow-x: auto; }
+.prec-tabela table { width: 100%; min-width: 480px; border-collapse: collapse; }
+.prec-tabela th, .prec-tabela td { padding: 10px 16px; text-align: left; border-top: 1px solid var(--hair); }
+.prec-tabela thead th { border-top: 0; color: var(--steel); font-size: 12px; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; }
+.prec-tabela tbody td { color: var(--silver); font-size: 13px; line-height: 18px; vertical-align: top; }
+.prec-tabela tbody td:first-child { color: var(--white); white-space: nowrap; }
+.prec-tabela .prec-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--white); font-weight: 600; }
+.prec-tabela .prec-menos { color: var(--warn); }
+.prec-tabela .prec-soma td { border-top: 1px solid var(--line); color: var(--white); font-weight: 600; }
+.prec-opcoes { margin-top: 12px; color: var(--steel); font-size: 13px; line-height: 18px; }
+.prec-opcoes summary { color: var(--silver); font-weight: 500; cursor: pointer; }
+.prec-opcoes ul { margin: 8px 0 0; padding-left: 18px; list-style: disc; }
+.prec-opcoes li { padding: 2px 0; }
+.prec-opcoes b { color: var(--white); font-weight: 600; }
+.prec-rodape { margin-top: 12px; color: var(--steel); font-size: 12px; line-height: 17px; text-wrap: pretty; }
+.prec-mais { margin-top: 8px; color: var(--steel); font-size: 12px; line-height: 17px; }
+.prec-aviso { margin-top: 14px; padding: 12px 14px; border-left: 2px solid var(--warn); border-radius: 8px; background: var(--raised); color: var(--silver); font-size: 13px; line-height: 20px; text-wrap: pretty; }
+.prec-aviso button { margin-left: 6px; }
+.prec-aviso + .prec-vazio { margin-top: 14px; }
+.prec-moedas { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 360px)); justify-content: start; gap: 12px; margin: 14px 0; }
+.prec-moedas .prec-preco { margin: 0; }
+.prec-fora { margin-top: 6px; color: var(--steel); font-size: 12px; line-height: 17px; }
+@media (max-width: 1100px) { .prec-layout { grid-template-columns: minmax(0, 1fr); } }
 
 /* Ajustes: uma aba por assunto. Chaves, botões e teclas terminam na mesma linha. */
 .page.settings > div { max-width: 800px; }
