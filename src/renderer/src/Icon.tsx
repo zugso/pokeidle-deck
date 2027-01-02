@@ -29,6 +29,7 @@ const PATHS = {
   one: "M2.500 3.500h11v9h-11z",
   two: "M2.500 3.500h11v9h-11zM8 3.500v9",
   four: "M2.500 3.500h11v9h-11zM8 3.500v9M2.500 8h11",
+  tag: "M2.500 7.500v-5h5l6 6-5 5zM5.500 4.500h.01",
 }
 export type IconName = keyof typeof PATHS
 

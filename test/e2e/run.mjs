@@ -154,6 +154,48 @@ const tests = {
     await game.stop()
   },
 
+  async precos() {
+    const game = await fakeGame()
+    const data = mkdtempSync(path.join(os.tmpdir(), "deck-e2e-"))
+    const sales = Array.from({ length: 500 }, (_, i) => {
+      const at = `2027-01-${String((i % 28) + 1).padStart(2, "0")} ${String(Math.floor(i / 28)).padStart(2, "0")}:00`
+      const price = 20 + (i % 20) * 5 + (i % 2 ? 10 : 0)
+      const level = 50 + (i % 20)
+      const shiny = i % 7 === 0
+      return [at, i % 2 ? "Pikachu" : "Bulbasaur", price, level, shiny ? 1 : 0, 0.8, 90 + (i % 10) * 3, 1 + (i % 5), 0.7].join("|")
+    })
+    writeFileSync(path.join(data, "precos.json"), JSON.stringify({ hit: null, sales }))
+    const deck = await launch(game, data)
+    await until("o modelo de preços ficar pronto", async () => (await deck.state()).prices.step === "ready", 20_000)
+    const prices = (await deck.state()).prices
+    assert.equal(prices.sales, 500)
+    assert.equal(prices.to, "2027-01-28 16:00")
+    assert.ok(prices.hit !== null)
+
+    const asked = { name: "Pikachu", shiny: false, level: 60, nota: 0.8, iv: 96, power: 3, quality: 0.7 }
+    const quote = await deck.ask("quote", asked)
+    assert.ok(quote && quote.price >= 2 && quote.low <= quote.price && quote.price <= quote.high)
+    assert.ok(quote.chance >= 0 && quote.chance <= 1)
+    assert.equal(quote.similar.length, 5)
+
+    await deck.ui.locator(".side").getByRole("button", { name: /^Preços/ }).click()
+    await deck.ui.getByRole("heading", { name: "Preços", exact: true }).waitFor()
+    await deck.ui.getByLabel("Pokémon", { exact: true }).fill("Pikachu")
+    await deck.ui.getByLabel("Nível", { exact: true }).fill("60")
+    await deck.ui.getByLabel("Nota", { exact: true }).fill("0,8")
+    await deck.ui.getByLabel("IV total", { exact: true }).fill("96")
+    await deck.ui.getByLabel("Potência", { exact: true }).fill("3")
+    await deck.ui.getByLabel("Qualidade", { exact: true }).fill("0,7")
+    await deck.ui.getByRole("button", { name: "Calcular preço", exact: true }).click()
+    await deck.ui.locator(".quote .price b").waitFor()
+    assert.match(await deck.ui.locator(".quote .price b").textContent(), /\d/)
+    await deck.ui.locator(".sales li").first().waitFor()
+    assert.equal(await deck.ui.locator(".sales li").count(), 5)
+    assert.deepEqual(deck.errors, [])
+    await deck.quit()
+    await game.stop()
+  },
+
   async congelar() {
     const game = await fakeGame()
     const deck = await launch(game)

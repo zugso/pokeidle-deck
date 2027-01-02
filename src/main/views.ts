@@ -35,7 +35,7 @@ type Entry = {
   /** Para de contar o tempo: a demora agora é da pessoa. */
   waiting?: () => void
 }
-type Options = { game: string; retry: number[]; settle: number; steady: number; window(): BrowserWindow | undefined; changed(): void; focused(id: string): void; trouble(id: string, text: string): void; /** O jogo pediu confirmação para sair. Diz se a pessoa quer sair mesmo assim. */ mayLeave(id: string): Promise<boolean>; camera(): Promise<boolean>; /** Uma página nova entra por cima: a camada das perguntas precisa voltar ao topo. */ raise(): void; /** Uma conta caiu, ou voltou. */ fell(id: string, why: Why): void; back(id: string): void; log(text: string): void }
+type Options = { game: string; retry: number[]; settle: number; steady: number; window(): BrowserWindow | undefined; changed(): void; focused(id: string): void; trouble(id: string, text: string): void; /** O jogo pediu confirmação para sair. Diz se a pessoa quer sair mesmo assim. */ mayLeave(id: string): Promise<boolean>; camera(): Promise<boolean>; /** Uma tabela de preços exportada pelo jogo terminou de baixar. */ sheet(file: string): void; /** Uma página nova entra por cima: a camada das perguntas precisa voltar ao topo. */ raise(): void; /** Uma conta caiu, ou voltou. */ fell(id: string, why: Why): void; back(id: string): void; log(text: string): void }
 
 /** O nick de quem entrou. O jogo o guarda em lugares diferentes conforme o login: por Google ou Discord, só junto da sessão. Apenas o nick sai da página. */
 const NICK = `(() => {
@@ -64,7 +64,7 @@ export class Views {
 
   open(id: string, muted: boolean) {
     if (this.#all.has(id)) return
-    const view = new WebContentsView({ webPreferences: pageOptions(accountSession(id, this.on.game, this.on.camera)) })
+    const view = new WebContentsView({ webPreferences: pageOptions(accountSession(id, this.on.game, this.on.camera, this.on.sheet)) })
     view.setBackgroundColor("#191919")
     view.setBounds(START)
     const entry: Entry = { view, status: "loading", error: null, failed: false, hung: false, children: new Set(), tries: 0, photo: null, photoAt: null, rect: null, still: false }
@@ -200,7 +200,7 @@ export class Views {
   /** Apaga o login e tudo o que o jogo guardou para esta conta. */
   async erase(id: string) {
     this.close(id)
-    const own = accountSession(id, this.on.game, this.on.camera)
+    const own = accountSession(id, this.on.game, this.on.camera, this.on.sheet)
     await Promise.all([own.clearStorageData(), own.clearCache(), own.clearAuthCache()])
   }
 

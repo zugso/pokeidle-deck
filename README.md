@@ -24,6 +24,7 @@ Gratuito, de código aberto e sem cadastro no app.
 - **Streamers do PokeIdle.** Copia a lista do jogo, mostra quantos estão online e assiste a quem estiver ao vivo.
 - **Dashboard.** Mostra como está cada conta, quanto ela jogou no dia, se caiu e quanto o farm rendeu.
 - **Resgate automático.** Troca os pontos dos canais pelo bônus do PokeIdle que você escolher.
+- **Preços dos Pokémon.** Importa as planilhas de vendas exportadas do jogo e sugere quanto vale cada Pokémon, com faixa e chance de acerto.
 - **Volta sozinho.** Se um jogo cai ou a internet falha, o app tenta de novo.
 - **Atualização com um clique.** Um botão aparece na lateral quando sai uma versão nova.
 
@@ -63,6 +64,14 @@ Get-FileHash .\zugso-deck-*.exe
 - **Fechar a janela** deixa as contas rodando na bandeja. Para encerrar, use **Sair** no ícone da bandeja. Dá para mudar isso em Ajustes.
 - **Fechar uma conta** guarda o login. **Remover** apaga.
 - **No Dashboard**, a barra de cada conta mostra o dia: claro é rodando, amarelo é queda. Use as setas da data para ver os dias anteriores.
+
+## Preços dos Pokémon
+
+1. Na lateral, abra **Preços**.
+2. No jogo, abra a Tabela de preços, escolha **Pokémon** e **Gemas** e exporte. A planilha baixada por uma das contas entra sozinha no app; as que você já tinha dá para escolher em **Importar planilhas**.
+3. Depois de 500 vendas, o app aprende com elas e mostra o preço sugerido para cada Pokémon, uma faixa com as vendas parecidas e a chance de o preço ficar a até 25% do que alguém paga.
+
+Os nicks das planilhas ficam de fora, e nada é pedido ao jogo: o cálculo usa só o que você exportou.
 
 ## Farm de lives
 

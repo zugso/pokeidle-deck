@@ -5,8 +5,11 @@ const FREE = new Set(["fullscreen", "pointerLock", "clipboard-sanitized-write"])
 const PAGE = { sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false, backgroundThrottling: false, /** Uma conta que carrega não pode puxar o teclado de quem digita em outra. */ focusOnNavigation: false }
 const ready = new WeakSet<Session>()
 
+/** O nome que o jogo dá à tabela de preços quando a pessoa a exporta. */
+const SHEET = /tabela-de-precos-pokemon.*\.csv$/i
+
 /** A sessão de uma conta: login e cookies só dela, e quase nenhuma permissão. */
-export function accountSession(id: string, game: string, ask: () => Promise<boolean>): Session {
+export function accountSession(id: string, game: string, ask: () => Promise<boolean>, sheet: (file: string) => void): Session {
   const own = session.fromPartition(`persist:conta-${id}`)
   if (ready.has(own)) return own
   ready.add(own)
@@ -19,6 +22,10 @@ export function accountSession(id: string, game: string, ask: () => Promise<bool
     if (!media.length || media.some((type) => type !== "video") || !sameSite(details.requestingUrl, game)) return answer(false)
     if (camera) return answer(true)
     void ask().then((yes) => answer((camera = yes)))
+  })
+  // Exportada por aqui, a planilha entra sozinha em Preços. Os outros downloads seguem como em qualquer navegador.
+  own.on("will-download", (_event, item) => {
+    if (SHEET.test(item.getFilename())) item.once("done", (_done, how) => how === "completed" && sheet(item.getSavePath()))
   })
   return own
 }

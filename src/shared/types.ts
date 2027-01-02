@@ -10,7 +10,7 @@ export type Rect = { x: number; y: number; width: number; height: number }
 export type Status = "closed" | "loading" | "open" | "error"
 export type AccountView = Account & { status: Status; error: string | null; /** Sem desenho agora, à mão ou por estar fora da grade. */ still: boolean; photo: string | null; photoAt: number | null }
 export type Settings = { closeToTray: boolean; keepAwake: boolean; startWithWindows: boolean; /** Avisos do Windows: conta que caiu, live que espera a pessoa, canal que entrou ao vivo. */ noticeFall: boolean; noticeCall: boolean; noticeLive: boolean; /** As listas de lives seguem os streamers do PokeIdle. */ syncChannels: boolean; /** A lateral mostra só o total de cada site, sem os canais. */ hideFarmed: boolean; freezeHidden: boolean; compact: boolean }
-export type State = { accounts: AccountView[]; layout: Layout; slots: (string | null)[]; active: number; settings: Settings; lives: Lives; update: Update }
+export type State = { accounts: AccountView[]; layout: Layout; slots: (string | null)[]; active: number; settings: Settings; lives: Lives; prices: PricesState; update: Update }
 
 export type Platform = "twitch" | "kick"
 /** Os bônus que o PokeIdle dá por pontos dos canais. */
@@ -54,6 +54,19 @@ export type Channel = {
 export type Farm = { signed: boolean; /** Quantas lives ao mesmo tempo, de 0 a 4. */ most: number; /** Os streamers do PokeIdle, e quantos estão ao vivo. `synced`: a lista veio do jogo. */ partners: { total: number; live: number; synced: boolean }; /** Quem está sendo farmado agora. Os outros ao vivo esperam na ordem de `channels`. */ now: string[]; channels: Channel[]; today: Gain; week: Gain; problem: string | null }
 export type Lives = { paused: boolean; exchange: Exchange; /** Por que a troca se desligou sozinha. */ refused: string | null; /** Horas de bônus resgatadas hoje. */ hours: number; twitch: Farm; kick: Farm; shown: { platform: Platform; name: string } | null }
 
+/** Uma venda da tabela de preços do jogo, em gemas. Os nicks ficam de fora. `at` é como o jogo escreve: 2027-01-01 19:12. */
+export type Sale = { at: string; name: string; price: number; level: number; shiny: boolean; nota: number; iv: number; /** De 1 a 5: o P do jogo. */ power: number; quality: number }
+/** O que dá para saber de um Pokémon antes de vender. */
+export type Asked = Omit<Sale, "at" | "price">
+/** `low` e `high`: onde ficam 7 em cada 10 vendas parecidas. `chance`: de o preço ficar a até 25% do que alguém paga, de 0 a 1. */
+export type Answer = { price: number; low: number; high: number; chance: number }
+/** `same`: quantas vendas da mesma espécie há nas planilhas. */
+export type Quote = Answer & { same: number; similar: Sale[] }
+/** O que as planilhas têm: os nomes, e o menor e o maior valor de cada número. */
+export type Species = { names: string[]; ranges: Record<"level" | "nota" | "iv" | "quality", [number, number]> }
+/** `few`: ainda faltam vendas para calcular. `hit`: quantas das vendas mais novas o preço sugerido acertou, de 0 a 1. */
+export type PricesState = { step: "empty" | "few" | "learning" | "ready" | "failed"; sales: number; enough: number; from: string | null; to: string | null; hit: number | null }
+
 /** O que aparece na camada por cima de tudo: um menu no ponto do clique, ou uma pergunta no meio. */
 export type MenuIcon = "pencil" | "up" | "down" | "sound" | "muted" | "flake" | "reload" | "play" | "stop" | "close"
 export type MenuItem = { id: string; label: string; icon?: MenuIcon; /** Numa lista de escolhas, a que vale agora. */ checked?: boolean; disabled?: boolean; danger?: boolean }
@@ -72,6 +85,11 @@ export type Bridge = {
   /** Um dia da história: 0 é hoje, 1 é ontem. */
   day(back: number): Promise<Day>
   report(platform: Platform, days: number): Promise<Report>
+  species(): Promise<Species>
+  /** `null`: falta algum dado, ou o app ainda está calculando. */
+  quote(asked: Asked): Promise<Quote | null>
+  /** Pede as planilhas que a pessoa exportou do jogo. */
+  importPrices(): Promise<string | null>
   /** Cada pedido devolve o texto do problema, ou `null` se deu certo. */
   add(name: string): Promise<string | null>
   rename(id: string, name: string): Promise<string | null>

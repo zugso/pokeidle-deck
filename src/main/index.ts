@@ -1,11 +1,12 @@
-import { app, BrowserWindow, ipcMain, Menu, nativeImage, net, Notification, powerSaveBlocker, screen, shell, Tray, type WebContents } from "electron"
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, net, Notification, powerSaveBlocker, screen, shell, Tray, utilityProcess, type UtilityProcess, type WebContents } from "electron"
 import { spawn } from "node:child_process"
+import { readFile } from "node:fs/promises"
 import { cpus } from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { grid, page, stage, TOP } from "../shared/grid"
 import type { Day } from "../shared/day"
-import type { Layout, Platform, Rect, Settings, State } from "../shared/types"
+import type { Layout, Platform, Rect, Sale, Settings, State } from "../shared/types"
 import { Accounts } from "./accounts"
 import { dataFolder } from "./folder"
 import { type Frame, parseFrame, place, SMALLEST } from "./frame"
@@ -18,6 +19,7 @@ import { Totals } from "./lives/totals"
 import { Log } from "./log"
 import { Notices } from "./notices"
 import { Overlay } from "./overlay"
+import { type Learned, Prices } from "./prices/prices"
 import { parseSettings } from "./settings"
 import { readSafe, writeSafe } from "./store"
 import { Updates } from "./updates"
@@ -66,7 +68,10 @@ let past: History
 let totals: Totals
 let updates: Updates
 let overlay: Overlay
+let prices: Prices
 const processor = new Processor(cpus().length)
+/** Os treinos em andamento, para fechá-los junto com o app. */
+const workers = new Set<UtilityProcess>()
 
 const live = () => (window && !window.isDestroyed() ? window : undefined)
 const named = (id: string) => accounts.state().accounts.find((one) => one.id === id)
@@ -78,6 +83,7 @@ function state(): State {
     ...saved,
     settings,
     lives: lives.state(),
+    prices: prices.state(),
     update: updates.state,
     // Uma conta aberta que ainda espera a vez dela está abrindo, não fechada.
     accounts: saved.accounts.map((one) => ({ ...one, ...views.state(one.id), ...(one.open && !views.has(one.id) ? { status: "loading" as const } : {}), still: one.open && isStill(one.id, one.frozen, shown) })),
@@ -177,6 +183,69 @@ async function readLists() {
 
 const say = (text: string) => live()?.webContents.send("say", text)
 
+/** Treina o modelo num processo à parte, para não disputar com os jogos. */
+function train(sales: Sale[]): Promise<Learned> {
+  return new Promise((done, fail) => {
+    const child = utilityProcess.fork(path.join(here, "trainer.js"), [], { serviceName: `${NAME} - preços`, stdio: "ignore" })
+    workers.add(child)
+    let settled = false
+    const finish = (action: () => void) => {
+      if (settled) return
+      settled = true
+      workers.delete(child)
+      action()
+    }
+    child.on("message", (message: { ok?: boolean; learned?: Learned; error?: string }) => {
+      finish(() => {
+        child.kill()
+        if (message?.ok && message.learned) done(message.learned)
+        else fail(new Error(message?.error ?? "o treino não respondeu."))
+      })
+    })
+    child.on("exit", (code) => finish(() => fail(new Error(`o treino fechou sem resposta (${code}).`))))
+    child.on("spawn", () => child.postMessage(sales))
+  })
+}
+
+/** As planilhas exportadas do jogo entram nas vendas já guardadas. */
+async function importPrices(files: string[]): Promise<string | null> {
+  let fresh = 0
+  const wrong: string[] = []
+  for (const one of files) {
+    try {
+      const text = await readFile(one, "utf8")
+      fresh += prices.add([text])
+    } catch (error) {
+      const why = (error as Error).message
+      log.write(`preços: ${why}`)
+      wrong.push(files.length > 1 ? `${path.basename(one)}: ${why}` : why)
+    }
+  }
+  if (fresh) {
+    log.write(`preços: ${fresh} vendas novas`)
+    say(`Preços: ${fresh} ${fresh === 1 ? "venda nova" : "vendas novas"}.`)
+  }
+  return wrong.length ? wrong.join(" ") : null
+}
+
+async function pickPrices(): Promise<string | null> {
+  const at = live()
+  if (!at) return null
+  const picked = await dialog.showOpenDialog(at, {
+    title: "Importar planilhas de preços",
+    buttonLabel: "Importar",
+    properties: ["openFile", "multiSelections"],
+    filters: [{ name: "Planilhas de preços do PokeIdle", extensions: ["csv"] }],
+  })
+  if (picked.canceled || !picked.filePaths.length) return null
+  return importPrices(picked.filePaths)
+}
+
+/** Uma planilha baixada pela própria página do jogo entra sozinha. */
+function collectSheet(one: string) {
+  void importPrices([one]).then((problem) => problem && say(`Planilha de preços: ${problem}`))
+}
+
 /** Dá nome às contas que ainda usam o automático. */
 async function readNicks() {
   for (const one of accounts.state().accounts) {
@@ -255,6 +324,8 @@ async function install(file: string): Promise<boolean> {
 function finish() {
   quitting = true
   updates.stop()
+  for (const one of workers) one.kill()
+  workers.clear()
   for (const { id } of accounts.state().accounts) past.ended(`account:${id}`, Date.now())
   past.flush()
   lives.stop()
@@ -397,6 +468,7 @@ const asks: Record<string, (...args: any[]) => unknown> = {
   farm: (on) => void farm(on === true).catch((error: Error) => log.write(`farm: ${error.message}`)),
   update: (action) => (action === "check" ? updates.check(true) : action === "install" ? void updates.update() : action === "cancel" ? updates.cancel() : action === "seen" ? updates.seen() : undefined),
   logs: () => shell.openPath(log.folder).then(() => {}),
+  importPrices: () => pickPrices(),
 }
 
 /** A interface. A camada de cima é a mesma página, com outra parte. */
@@ -482,6 +554,16 @@ function start() {
   overlay = new Overlay({ preload: path.join(here, "../preload/index.cjs"), window: live, load: (view) => show(view.webContents, "camada") })
   past = new History(readSafe(file("historico.json")), (data) => writeSafe(file("historico.json"), data))
   totals = new Totals(readSafe(file("totais.json")), (data) => writeSafe(file("totais.json"), data))
+  const salesFile = file("precos.json")
+  const modelFile = file("precos-modelo.json")
+  prices = new Prices(readSafe(salesFile), {
+    save: (data) => writeSafe(salesFile, data, 0),
+    load: () => readSafe(modelFile),
+    keep: (data) => writeSafe(modelFile, data, 0),
+    train,
+    changed,
+    log: (text) => log.write(text),
+  })
   // Rastros de contas removidas em versões antigas. Sem nenhuma conta, a lista pode só não ter aberto: nada é apagado.
   if (accounts.state().accounts.length) past.only(accounts.state().accounts.map((one) => one.id))
   past.note({ at: Date.now(), lane: "app", kind: "app", who: String(accounts.state().accounts.filter((one) => one.open).length) })
@@ -503,6 +585,7 @@ function start() {
     mayLeave,
     raise: () => overlay.raise(),
     camera: () => overlay.ask({ title: "O PokeIdle quer usar a sua câmera", text: "Permita só se você estiver fazendo a verificação de identidade do jogo.", no: "Não permitir", yes: "Permitir" }),
+    sheet: collectSheet,
     log: (text) => log.write(text),
   })
   lives = new Lives(readSafe(file("lives.json")), {
@@ -537,8 +620,11 @@ function start() {
     ...(local ? { every: 1000 } : {}),
   })
   if (updatable) updates.start()
+  prices.start()
   ipcMain.handle("day", (event, back: unknown) => (event.sender === live()?.webContents ? day(back) : undefined))
   ipcMain.handle("report", (event, platform: unknown, days: unknown) => (event.sender === live()?.webContents ? totals.report(known(platform), days === 30 || days === 90 ? days : 7, Date.now()) : undefined))
+  ipcMain.handle("species", (event) => (event.sender === live()?.webContents ? prices.species() : undefined))
+  ipcMain.handle("quote", (event, asked: unknown) => (event.sender === live()?.webContents ? prices.quote(asked) : null))
   ipcMain.handle("choose", (event, label: unknown, x: unknown, y: unknown, options: unknown, now: unknown) => {
     if (event.sender !== live()?.webContents || !Array.isArray(options)) return null
     const items = options.slice(0, 30).map((one) => ({ id: String(one?.id), label: String(one?.label), checked: one?.id === now }))

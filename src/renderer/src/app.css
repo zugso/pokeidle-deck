@@ -262,6 +262,36 @@ button.card:hover:not(:disabled) { border-color: #4a4d59; background: var(--plat
 .ranking { color: var(--steel); font-size: 13px; }
 .ranking strong { color: var(--silver); font-weight: 500; }
 
+/* Preços: o que as planilhas já ensinaram, a pergunta e a resposta com vendas parecidas. */
+.price-status { display: grid; gap: 8px; padding: 16px 0; }
+.price-status p { color: var(--silver); text-wrap: pretty; }
+.meter { height: 6px; max-width: 320px; border-radius: 3px; overflow: hidden; background: var(--raised); }
+.meter i { display: block; height: 100%; background: var(--paper); transition: width var(--quick); }
+.price-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; padding: 16px 0; }
+.price-form label { display: flex; flex-direction: column; gap: 6px; min-width: 0; color: var(--steel); font-size: 13px; }
+.price-form input:not([type="checkbox"]) { width: 100%; }
+.price-form .name-field { grid-column: span 2; }
+.price-form .shiny-field { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; }
+.price-form .actions { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.price-form .actions small { flex: 1; min-width: 180px; }
+.price-form .actions button[type="submit"] { min-width: 132px; }
+.price-form .problem { flex-basis: 100%; }
+.quote { padding: 16px 0 4px; }
+.quote .price { display: flex; align-items: baseline; gap: 8px; }
+.quote .price b { color: var(--white); font-size: 32px; line-height: 36px; font-weight: 600; letter-spacing: -0.03em; }
+.quote .price span { color: var(--steel); }
+.quote p { margin-top: 6px; color: var(--silver); text-wrap: pretty; }
+.quote p strong { color: var(--white); font-weight: 600; }
+.quote .hint { color: var(--steel); font-size: 13px; }
+.quote .label { margin-top: 16px; }
+.quote .sales { padding-bottom: 8px; }
+.sales li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--hair); }
+.sales .text { display: grid; min-width: 0; }
+.sales .name { color: var(--white); font-weight: 500; }
+.sales small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sales b { color: var(--white); font-weight: 500; white-space: nowrap; }
+@container (max-width: 560px) { .price-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
 /* Ajustes: uma aba por assunto. Chaves, botões e teclas terminam na mesma linha. */
 .page.settings > div { max-width: 800px; }
 .tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }

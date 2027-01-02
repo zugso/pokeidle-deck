@@ -32,8 +32,8 @@ function swap(file: string, text: string) {
 }
 
 /** Uma de cada vez: a qualquer instante, o arquivo ou a cópia está inteiro. */
-export function writeSafe(file: string, data: unknown) {
-  const text = JSON.stringify(data, null, 2)
+export function writeSafe(file: string, data: unknown, spaces = 2) {
+  const text = JSON.stringify(data, null, spaces)
   swap(file, text)
   swap(`${file}.copia`, text)
 }

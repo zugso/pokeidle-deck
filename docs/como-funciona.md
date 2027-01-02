@@ -29,6 +29,7 @@
 | `src/main/lives/lives.ts` | As páginas das lives, leituras, falhas e login |
 | `src/main/history.ts` | O que rodou e o que aconteceu, por 30 dias |
 | `src/main/updates.ts` | Procura, baixa, confere e instala versões |
+| `src/main/prices/` | Preço sugerido: lê as planilhas exportadas do jogo e treina o modelo num processo à parte |
 | `src/shared` | Tipos, grade, frases do Dashboard e versões |
 | `src/renderer` | A interface, em React. Só mostra o estado e envia pedidos |
 
@@ -48,6 +49,7 @@ Cada conta e cada site de live tem a própria partição do Electron, com login 
 - **Um ganho de pontos** é o aumento do saldo entre duas leituras da mesma página. O primeiro saldo e uma queda precisam se repetir, para um "0" passageiro não virar ganho. Se uma raid leva a página a outro canal, nada dali conta.
 - **Um canal que falha 3 vezes** descansa 15 minutos. Falta de internet não conta como falha.
 - **A atualização** é procurada a cada 2 minutos e quando a pessoa olha para a janela. O app só abre um arquivo com o tamanho e o SHA-256 publicados, e só depois de um clique.
+- **Os preços** vêm só das planilhas de vendas em gemas que a pessoa exporta do jogo, seja baixando pela própria página da conta ou escolhendo os arquivos em **Preços**. Os nicks são lidos apenas para descartar trocas entre contas da mesma pessoa e não ficam guardados. O treino roda num processo `utilityProcess` em baixa prioridade (`src/main/prices/trainer.ts`), e o modelo aprendido fica num arquivo à parte, lido só quando alguém pede um preço.
 
 ## Testes
 
