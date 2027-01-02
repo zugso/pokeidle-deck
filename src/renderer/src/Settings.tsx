@@ -88,6 +88,7 @@ export function SettingsPage({ state, run, close }: { state: State; run: Run; cl
                   </Line>
                 )
               })}
+              {option("hideFarmed", "Ocultar os canais na lateral", "Em vez dos canais, a lateral mostra só os sites das lives e os pontos de hoje.")}
               {option("syncChannels", "Seguir os streamers do PokeIdle", "Quem entra na lista do jogo entra nas suas listas, e quem sai do jogo também sai. Os canais que você adicionou ficam.")}
             </>
           )}

@@ -66,7 +66,7 @@ export function Sidebar({ state, usage, run, naming, setNaming, rename, add, sho
           <span className="lead"><Icon name="dashboard" /></span>
           <span className="wide">Dashboard</span>
         </button>
-        <button className="row" aria-current={page === "farm"} title={farming ? `Farmando ${farmed.length} de ${online} streamers online` : "O farm está desligado"} onClick={() => go("farm")}>
+        <button className="row" aria-current={page === "farm"} title={farming ? `Assistindo ${farmed.length} de ${online} streamers online` : "O farm está desligado"} onClick={() => go("farm")}>
           <span className="lead"><Icon name={farming ? "play" : "pause"} />{(stuck || farmed.length > 0) && <i className={`sign corner ${stuck ? "error" : "open"}`} />}</span>
           <span className="wide name">Farm</span>
           <span className="wide size">{stuck ? "Precisa de você" : farming ? `${online} online` : "Desligado"}</span>
@@ -134,11 +134,29 @@ export function Sidebar({ state, usage, run, naming, setNaming, rename, add, sho
 
         {farmed.length > 0 && (
           <section>
-            <h2 className="wide">Farmando agora</h2>
-            <ul className="farmed" aria-label="Farmando agora">
-              {farmed.map(({ platform, one }) => (
+            <h2 className="wide with-button">
+              Assistindo agora
+              <button className="bare" aria-label="Ocultar os canais" aria-pressed={settings.hideFarmed} title={settings.hideFarmed ? "Mostrar os canais" : "Ocultar os canais"} onClick={() => void run(window.deck.settings({ hideFarmed: !settings.hideFarmed }))}>
+                <Icon name={settings.hideFarmed ? "hidden" : "eye"} />
+              </button>
+            </h2>
+            <ul className="farmed" aria-label="Assistindo agora">
+              {settings.hideFarmed && sites.filter((platform) => lives[platform].now.length > 0).map((platform) => {
+                const many = lives[platform].now.length
+                const gained = `+${points(lives[platform].today.points)}`
+                return (
+                  <li key={platform}>
+                    <button className="row" title={`${many === 1 ? "1 live" : `${many} lives`} na ${TITLES[platform]}, ${gained} pontos hoje`} onClick={() => go("farm")}>
+                      <span className="lead"><Icon name={platform} /></span>
+                      <span className="wide name">{TITLES[platform]}</span>
+                      <span className="wide size">{gained} hoje</span>
+                    </button>
+                  </li>
+                )
+              })}
+              {!settings.hideFarmed && farmed.map(({ platform, one }) => (
                 <li key={platform + one.name}>
-                  <button className="row" title={`${one.watching ? "Farmando" : "Abrindo"} ${one.title} na ${TITLES[platform]}`} onClick={() => go("farm")}>
+                  <button className="row" title={`${one.watching ? "Assistindo" : "Abrindo"} ${one.title} na ${TITLES[platform]}`} onClick={() => go("farm")}>
                     <span className="lead"><Face one={one} little /></span>
                     <span className="wide name">{one.title}</span>
                     <span className="wide site-mark"><Icon name={platform} /></span>

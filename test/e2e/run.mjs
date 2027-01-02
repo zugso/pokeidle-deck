@@ -359,7 +359,9 @@ const tests = {
     // Uma aba por assunto, pelo mouse e pelo teclado.
     await deck.ui.getByRole("tab", { name: "Contas", selected: true }).press("ArrowRight")
     await deck.ui.getByText("Seguir os streamers do PokeIdle").waitFor()
-    assert.equal(await deck.ui.getByRole("switch").count(), 1)
+    assert.equal(await deck.ui.getByRole("switch").count(), 2)
+    await deck.ui.getByRole("switch", { name: /Ocultar os canais na lateral/ }).click()
+    await until("guardar a lateral", async () => (await deck.state()).settings.hideFarmed)
     await deck.ui.getByRole("tab", { name: "Avisos" }).click()
     await deck.ui.getByRole("switch", { name: /Uma conta caiu/ }).click()
     await until("guardar", async () => !(await deck.state()).settings.noticeFall)
@@ -486,10 +488,18 @@ const tests = {
     await until("pontos, baús e tempo", async () => { const { today } = await farm(); return today.points >= 120 && today.chests === 2 && today.watched > 1000 })
     await until("a menor qualidade", async () => (await farm()).channels.filter((one) => one.watching).every((one) => one.height === 160))
     // Cada live farmada mostra a imagem do vídeo, a qualidade, a memória e quanto rendeu.
-    await until("os números das lives", () => ui.evaluate(() => [...document.querySelectorAll(".lives-now:not(.queue) li")].filter((one) => /Farmando há (menos de )?\d+ min/.test(one.textContent) && /\+[1-9]/.test(one.textContent) && /160p[^]*[\d.]+ MB/.test(one.querySelector(".text").title)).length === 2))
+    await until("os números das lives", () => ui.evaluate(() => [...document.querySelectorAll(".lives-now:not(.queue) li")].filter((one) => /Assistindo há (menos de )?\d+ min/.test(one.textContent) && /\+[1-9]/.test(one.textContent) && /160p[^]*[\d.]+ MB/.test(one.querySelector(".text").title)).length === 2))
     const queue = () => ui.evaluate(() => [...document.querySelectorAll(".queue li")].map((one) => `${one.querySelector(".place").textContent}:${one.querySelector(".name").textContent.toLowerCase()}`).join())
     assert.equal(await queue(), "1:duda")
-    assert.deepEqual(await ui.evaluate(() => [...document.querySelectorAll(".farmed .name")].map((one) => one.textContent.toLowerCase())), ["bia", "caio"], "a lateral diz quem está sendo farmado")
+    assert.deepEqual(await ui.evaluate(() => [...document.querySelectorAll(".farmed .name")].map((one) => one.textContent.toLowerCase())), ["bia", "caio"], "a lateral diz quem está sendo assistido")
+    // Com os canais ocultos, sobra o site e o que ele rendeu hoje.
+    const hide = ui.getByRole("button", { name: "Ocultar os canais" })
+    await hide.click()
+    await until("só o site na lateral", () => ui.evaluate(() => { const rows = [...document.querySelectorAll(".farmed li")]; return rows.length === 1 && /^Twitch\+[\d.]+ hoje$/.test(rows[0].textContent) }))
+    assert.equal(await ui.evaluate(() => /bia|caio/i.test(document.querySelector(".side .farmed").parentElement.innerHTML)), false, "nenhum canal na lateral")
+    await shoot(deck, "canais-ocultos")
+    await hide.click()
+    await until("os canais de volta", () => ui.evaluate(() => document.querySelectorAll(".farmed li").length === 2))
 
     // Menos lives ao mesmo tempo, nenhuma, e de volta às duas.
     const most = site.getByRole("button", { name: /^Lives ao mesmo tempo/ })
@@ -515,7 +525,7 @@ const tests = {
     box.live.add("twitch:ana")
     await until("a fila", async () => (await queue()) === "1:ana")
     assert.equal(await watching(), "caio,duda")
-    await row("ana").getByRole("button", { name: "Farmar", exact: true }).click()
+    await row("ana").getByRole("button", { name: "Assistir", exact: true }).click()
     await until("furar a fila", async () => (await watching()) === "ana,caio")
     box.live.add("twitch:bia")
     await until("dois na fila", async () => (await queue()) === "1:bia,2:duda")

@@ -162,7 +162,7 @@ const farming = () => !lives.state().paused && lives.signed
 async function farm(on: boolean) {
   if (!on || lives.signed) return lives.pause(!on)
   reveal()
-  const answer = await overlay.open({ type: "question", title: "Vincule uma conta para farmar", text: "O app assiste às lives com a sua conta da Twitch ou da Kick. Você entra na página do próprio site, e o farm liga sozinho em seguida. Depois dá para vincular a outra também.", no: "Agora não", other: "Entrar na Twitch", yes: "Entrar na Kick" })
+  const answer = await overlay.open({ type: "question", title: "Vincule uma conta para ligar o farm", text: "O app assiste às lives com a sua conta da Twitch ou da Kick. Você entra na página do próprio site, e o farm liga sozinho em seguida. Depois dá para vincular a outra também.", no: "Agora não", other: "Entrar na Twitch", yes: "Entrar na Kick" })
   if (answer) lives.signIn(answer === "other" ? "twitch" : "kick", true)
 }
 

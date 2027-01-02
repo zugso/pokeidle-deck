@@ -43,7 +43,7 @@ describe("registros", () => {
 
 describe("ajustes", () => {
   it("valores de fábrica, ignorando o que não serve", () => {
-    const factory = { closeToTray: true, keepAwake: true, startWithWindows: false, noticeFall: true, noticeCall: true, noticeLive: false, syncChannels: true, freezeHidden: true, compact: false }
+    const factory = { closeToTray: true, keepAwake: true, startWithWindows: false, noticeFall: true, noticeCall: true, noticeLive: false, syncChannels: true, hideFarmed: false, freezeHidden: true, compact: false }
     expect(parseSettings(undefined)).toEqual(factory)
     expect(parseSettings({ noticeLive: true, keepAwake: "não", outro: 1 })).toEqual({ ...factory, noticeLive: true })
     // Quem tinha desligado os avisos antes continua sem eles.

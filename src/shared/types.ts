@@ -9,7 +9,7 @@ export type Saved = { accounts: Account[]; layout: Layout; slots: (string | null
 export type Rect = { x: number; y: number; width: number; height: number }
 export type Status = "closed" | "loading" | "open" | "error"
 export type AccountView = Account & { status: Status; error: string | null; /** Sem desenho agora, à mão ou por estar fora da grade. */ still: boolean; photo: string | null; photoAt: number | null }
-export type Settings = { closeToTray: boolean; keepAwake: boolean; startWithWindows: boolean; /** Avisos do Windows: conta que caiu, live que espera a pessoa, canal que entrou ao vivo. */ noticeFall: boolean; noticeCall: boolean; noticeLive: boolean; /** As listas de lives seguem os streamers do PokeIdle. */ syncChannels: boolean; freezeHidden: boolean; compact: boolean }
+export type Settings = { closeToTray: boolean; keepAwake: boolean; startWithWindows: boolean; /** Avisos do Windows: conta que caiu, live que espera a pessoa, canal que entrou ao vivo. */ noticeFall: boolean; noticeCall: boolean; noticeLive: boolean; /** As listas de lives seguem os streamers do PokeIdle. */ syncChannels: boolean; /** A lateral mostra só o total de cada site, sem os canais. */ hideFarmed: boolean; freezeHidden: boolean; compact: boolean }
 export type State = { accounts: AccountView[]; layout: Layout; slots: (string | null)[]; active: number; settings: Settings; lives: Lives; update: Update }
 
 export type Platform = "twitch" | "kick"

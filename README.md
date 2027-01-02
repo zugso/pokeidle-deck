@@ -66,7 +66,7 @@ Get-FileHash .\zugso-deck-*.exe
 
 ## Farm de lives
 
-![Tela Farm com Twitch e Kick lado a lado, quem está sendo farmado e a fila](docs/imagens/farm.png)
+![Tela Farm com Twitch e Kick lado a lado, quem está sendo assistido e a fila](docs/imagens/farm.png)
 
 1. Na lateral, abra **Farm**. Twitch e Kick ficam lado a lado, cada uma com a sua conta, fila, pontos e canais. Ligue a chave no topo: sem conta vinculada, o app pede para você entrar num dos sites.
 2. Os streamers do PokeIdle já vêm nas listas da Twitch e da Kick. Para conferir se a lista mudou, abra uma conta e clique em **Twitch** ou em **Kick** no jogo: o app copia a nova.
@@ -74,7 +74,7 @@ Get-FileHash .\zugso-deck-*.exe
 
 O app assiste a quem estiver ao vivo e mostra há quanto tempo está em cada live, quantos pontos ela rendeu e o seu saldo. Os outros online ficam numa fila numerada: quando uma live acaba, entra o número 1.
 
-- **Fila:** arraste para mudar a ordem. **Farmar** fura a fila, e **Pular** chama o próximo.
+- **Fila:** arraste para mudar a ordem. **Assistir** fura a fila, e **Pular** chama o próximo.
 - **Seus canais:** dá para adicionar outros, vários de uma vez.
 - **Histórico:** os pontos de cada dia, em 7, 30 ou 90 dias.
 - **Resgate automático:** ligue a chave no topo da tela Farm e escolha o bônus do PokeIdle. Quando um canal junta pontos, o app resgata na página dele, com a reserva por canal e o limite de horas por dia que você definir. Vincule a Twitch e a Kick dentro do jogo antes; começa desligado.

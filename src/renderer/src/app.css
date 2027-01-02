@@ -65,6 +65,9 @@ input[role="switch"]:checked::after { transform: translateX(16px); background: v
 .scroll { flex: 1; min-height: 0; padding: 4px 8px 8px; overflow-y: auto; scrollbar-width: none; }
 .side section { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
 .side h2 { padding: 0 16px 4px; color: var(--steel); font-size: 13px; font-weight: 400; letter-spacing: 0; }
+.with-button { display: flex; align-items: center; justify-content: space-between; }
+/* O ícone termina na coluna dos números, e o título fica da altura dos outros. */
+.with-button button.bare { height: 24px; min-height: 24px; margin-block: -2px; }
 .side li { position: relative; }
 .side footer { flex: none; padding: 8px; border-top: 1px solid var(--line); }
 .row { width: 100%; min-height: 36px; justify-content: flex-start; gap: 8px; padding: 0 16px 0 8px; border-color: transparent; background: none; color: var(--steel); font-size: 14px; text-align: left; }

@@ -67,10 +67,10 @@ function missing(one: Channel, exchange: Exchange, now: boolean): string {
 }
 
 /** Uma live no ar. Quem está na vez e quem espera usam as mesmas colunas: lugar, foto, nome, ganho, saldo e o que fazer. */
-function Live({ one, place, platform, on, next, memory, exchange, run }: { one: Channel; /** O lugar na fila. `null`: está sendo farmado. */ place: number | null; platform: Platform; on: boolean; next?: Channel; memory?: number; exchange: Exchange; run: Run }) {
+function Live({ one, place, platform, on, next, memory, exchange, run }: { one: Channel; /** O lugar na fila. `null`: está sendo assistido. */ place: number | null; platform: Platform; on: boolean; next?: Channel; memory?: number; exchange: Exchange; run: Run }) {
   const now = place === null
   const status = now
-    ? one.watching ? `Farmando há ${lapse(one.since ? Date.now() - one.since : 0)}` : (one.error ?? "Abrindo a live...")
+    ? one.watching ? `Assistindo há ${lapse(one.since ? Date.now() - one.since : 0)}` : (one.error ?? "Abrindo a live...")
     : one.resting ? (one.error ?? "Tenta de novo em alguns minutos") : one.viewers ? `${points(one.viewers)} assistindo` : "Ao vivo"
   return (
     <>
@@ -87,7 +87,7 @@ function Live({ one, place, platform, on, next, memory, exchange, run }: { one: 
       </span>
       {now
         ? <button disabled={!next} title={next ? `Entra ${next.title}, e ${one.title} vai para o fim da fila` : "Ninguém na fila para entrar no lugar"} onClick={() => void run(window.deck.passChannel(platform, one.name))}>Pular</button>
-        : <button disabled={!on} title={on ? "Entra agora, no lugar do último que entrou" : "Ligue o farm primeiro"} onClick={() => void run(window.deck.farmNow(platform, one.name))}>Farmar</button>}
+        : <button disabled={!on} title={on ? "Entra agora, no lugar do último que entrou" : "Ligue o farm primeiro"} onClick={() => void run(window.deck.farmNow(platform, one.name))}>Assistir</button>}
       <button className="bare" aria-label={`Remover ${one.name}`} title="Remover da lista" onClick={() => void run(window.deck.removeChannel(platform, one.name))}><Icon name="close" /></button>
     </>
   )
@@ -124,7 +124,7 @@ export function FarmPage({ state, usage, run }: { state: State; usage: Usage; ru
   return (
     <main className="page lives">
       <div>
-        <Head title="Farm" focus={title} text={[on && now ? `Farmando ${now} de ${online} streamers online.` : online === 1 ? "1 streamer online." : `${online || "Nenhum"} streamer${online > 1 ? "s" : ""} online.`, today ? `${points(today)} pontos hoje.` : ""].filter(Boolean).join(" ")}>
+        <Head title="Farm" focus={title} text={[on && now ? `Assistindo ${now} de ${online} streamers online.` : online === 1 ? "1 streamer online." : `${online || "Nenhum"} streamer${online > 1 ? "s" : ""} online.`, today ? `${points(today)} pontos hoje.` : ""].filter(Boolean).join(" ")}>
           <label className="on-off">
             {on ? "Ligado" : "Desligado"}
             <Switch label="Farm" on={on} turn={() => void run(window.deck.farm(!on))} />
@@ -195,7 +195,7 @@ function Site({ state, usage, run, platform }: { state: State; usage: Usage; run
         : free > 0 && !farm.problem && !queue.length && <p className="empty-text">{now.length ? "Há vaga livre. O próximo que ficar online entra sozinho." : "Ninguém online agora. O farm começa sozinho quando alguém entrar."}</p>}
 
       {now.length > 0 && (
-        <ul className="lives-now first" aria-label="Farmando agora">
+        <ul className="lives-now first" aria-label="Assistindo agora">
           {now.map((one) => <li key={one.name}><Live {...list} one={one} place={null} next={queue.find((next) => !next.resting)} memory={usage.lives[`${platform}:${one.name}`]} /></li>)}
         </ul>
       )}
